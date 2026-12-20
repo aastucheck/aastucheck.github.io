@@ -1,5 +1,5 @@
 ## Hi there 👋
-
+Tired of running around campus looking for water? visit this site: https://aastucheck.github.io to check and reports on water status live.
 <!--
 **aastualeway/aastualeway** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.
 
