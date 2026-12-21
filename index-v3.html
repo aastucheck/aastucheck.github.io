@@ -1,0 +1,2661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AASTU Water Check — Student Dorm Shower Tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5cad">
+<meta name="description" content="Student-run live shower water tracker for AASTU dorm blocks (1–30). Check anytime or report on demand when you check a block.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="AASTU Check">
+<style>
+:root{
+  --bg:#f4f7fa;--card:#ffffff;--text:#10202d;--muted:#4d5c6b;--line:#dce3eb;
+  --ok:#0b7a43;--okbg:#dcf7e8;--ok-card:#effbf4;--ok-border:#7ad6a5;--ok-glow:rgba(13,130,73,.12);
+  --no:#b82e20;--nobg:#fde4e1;--no-card:#fff5f4;--no-border:#f29b91;--no-glow:rgba(191,54,40,.10);
+  --warn:#945200;--warnbg:#fff3db;--warn-card:#fffdf7;--warn-border:#f0ba59;--warn-glow:rgba(214,132,0,.12);
+  --unk:#5f6d7b;--unkbg:#ebeff3;
+  --btn:#0b5cad;--btn-hover:#094b8f;--btn-fg:#ffffff;--acc:#f2a900;
+  --fem-accent:#c43b77;--fem-bg:rgba(196,59,119,.09);--fem-border:rgba(196,59,119,.28);--fem-tint:rgba(253,238,245,.55);
+  --male-accent:#1e5aa8;--male-bg:rgba(30,90,168,.09);--male-border:rgba(30,90,168,.28);--male-tint:rgba(235,244,255,.55);
+  --shadow:0 2px 10px rgba(16,32,45,.05);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f151b;--card:#182129;--text:#eef3f8;--muted:#a4b2c0;--line:#293541;
+    --ok:#4cd18a;--okbg:rgba(20,66,42,.85);--ok-card:#132920;--ok-border:#286949;--ok-glow:rgba(76,209,138,.12);
+    --no:#ff8979;--nobg:rgba(82,30,24,.85);--no-card:#2a1919;--no-border:#6e322c;--no-glow:rgba(255,137,121,.12);
+    --warn:#ffca6e;--warnbg:rgba(92,58,12,.85);--warn-card:#261f14;--warn-border:#7a531d;--warn-glow:rgba(255,202,110,.12);
+    --unk:#97a6b4;--unkbg:#242f39;
+    --btn:#4da0f0;--btn-hover:#6bb2f5;--btn-fg:#08131d;
+    --fem-accent:#f07ab0;--fem-bg:rgba(240,122,176,.14);--fem-border:rgba(240,122,176,.32);--fem-tint:rgba(68,28,48,.22);
+    --male-accent:#66a8ff;--male-bg:rgba(102,168,255,.14);--male-border:rgba(102,168,255,.32);--male-tint:rgba(24,44,72,.24);
+    --shadow:0 4px 14px rgba(0,0,0,.28);color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f151b;--card:#182129;--text:#eef3f8;--muted:#a4b2c0;--line:#293541;
+  --ok:#4cd18a;--okbg:rgba(20,66,42,.85);--ok-card:#132920;--ok-border:#286949;--ok-glow:rgba(76,209,138,.12);
+  --no:#ff8979;--nobg:rgba(82,30,24,.85);--no-card:#2a1919;--no-border:#6e322c;--no-glow:rgba(255,137,121,.12);
+  --warn:#ffca6e;--warnbg:rgba(92,58,12,.85);--warn-card:#261f14;--warn-border:#7a531d;--warn-glow:rgba(255,202,110,.12);
+  --unk:#97a6b4;--unkbg:#242f39;
+  --btn:#4da0f0;--btn-hover:#6bb2f5;--btn-fg:#08131d;
+  --fem-accent:#f07ab0;--fem-bg:rgba(240,122,176,.14);--fem-border:rgba(240,122,176,.32);--fem-tint:rgba(68,28,48,.22);
+  --male-accent:#66a8ff;--male-bg:rgba(102,168,255,.14);--male-border:rgba(102,168,255,.32);--male-tint:rgba(24,44,72,.24);
+  --shadow:0 4px 14px rgba(0,0,0,.28);color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:calc(16px + env(safe-area-inset-top,0px));-webkit-tap-highlight-color:transparent}
+body{
+  margin:0;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  line-height:1.55;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+main{max-width:600px;margin:0 auto;padding:14px 14px 96px}
+h1{font-size:1.5rem;margin:8px 0 6px;letter-spacing:-.01em}
+.sub{color:var(--text);opacity:.88;margin:0 0 12px;font-size:.98rem;line-height:1.5}
+
+/* Base & Full-Card Water Status Signals + Gender Dorm Themes */
+.card{
+  position:relative;overflow:hidden;
+  background:var(--card);border:1.5px solid var(--line);border-radius:16px;
+  padding:14px 14px 14px 17px;margin-bottom:12px;
+  display:flex;flex-direction:column;box-shadow:var(--shadow);
+  transition:background-color .22s ease,border-color .22s ease,box-shadow .22s ease,transform .16s ease,opacity .2s ease;
+}
+.card::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:6px;
+  background:var(--line);transition:background-color .22s ease;
+}
+.card.dorm-f{
+  border-radius:20px;
+  background-image:radial-gradient(circle at 100% 0%, var(--fem-tint) 0%, transparent 55%);
+}
+.card.dorm-f::before{background:var(--fem-accent)}
+.card.dorm-m{
+  border-radius:12px;
+  background-image:linear-gradient(135deg, transparent 55%, var(--male-tint) 100%);
+}
+.card.dorm-m::before{background:var(--male-accent)}
+
+.card.state-water{
+  background-color:var(--ok-card);
+  border-color:var(--ok-border);
+  box-shadow:0 4px 14px var(--ok-glow);
+}
+.card.state-water::before{background:var(--ok)}
+.card.state-none{
+  background-color:var(--no-card);
+  border-color:var(--no-border);
+  box-shadow:0 4px 14px var(--no-glow);
+}
+.card.state-none::before{background:var(--no)}
+.card.state-contested{
+  background-color:var(--warn-card);
+  border-color:var(--warn-border);
+  box-shadow:0 4px 14px var(--warn-glow);
+}
+.card.state-contested::before{background:var(--warn)}
+.card.stale{opacity:.82}
+
+.row{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.title-stack{display:flex;flex-direction:column;gap:4px;min-width:0}
+.name-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.name{font-weight:800;font-size:1.12rem;line-height:1.2}
+
+.dorm-tag{
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:.72rem;font-weight:800;letter-spacing:.02em;
+  padding:2px 8px;border-radius:99px;
+}
+.dorm-tag.f{
+  background:var(--fem-bg);color:var(--fem-accent);border:1px solid var(--fem-border);
+}
+.dorm-tag.m{
+  background:var(--male-bg);color:var(--male-accent);border:1px solid var(--male-border);
+  border-radius:6px;
+}
+.my-home-tag{
+  display:inline-flex;align-items:center;gap:3px;
+  font-size:.71rem;font-weight:800;
+  padding:2px 7px;border-radius:99px;
+  background:var(--btn);color:var(--btn-fg);
+}
+
+.badge{
+  font-weight:800;font-size:.82rem;padding:5px 10px;
+  border-radius:8px;white-space:normal;text-align:left;
+  align-self:flex-start;max-width:100%;
+  border:1px solid transparent;
+}
+.water{background:var(--okbg);color:var(--ok);border-color:var(--ok-border)}
+.none{background:var(--nobg);color:var(--no);border-color:var(--no-border)}
+.contested{background:var(--warnbg);color:var(--warn);border-color:var(--warn-border)}
+.unknown{background:var(--unkbg);color:var(--unk);border-color:var(--line)}
+.report-age{display:block;font-size:.72rem;font-weight:700;opacity:.92;margin-top:1px}
+.sync-pill{
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:.7rem;font-weight:800;
+  padding:2px 7px;border-radius:99px;
+  background:var(--warnbg);color:var(--warn);border:1px solid var(--warn-border);
+}
+.when{color:var(--muted);font-size:.88rem;margin:5px 0 8px}
+.status-msg{margin:8px 0 0}
+.hist{color:var(--muted);font-size:.8rem;margin:0 0 10px}
+
+/* Consensus & Anomaly Meter inside each card */
+.consensus{
+  background:rgba(127,140,155,.07);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:8px 10px;
+  margin:0 0 10px;
+}
+.cons-top{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:.82rem;font-weight:800;margin-bottom:5px;
+}
+.cons-pct{color:var(--text)}
+.cons-counts{color:var(--muted);font-weight:700;font-size:.78rem}
+.cons-bar{
+  height:7px;border-radius:4px;overflow:hidden;
+  background:var(--nobg);display:flex;
+}
+.cons-fill{
+  height:100%;background:var(--ok);
+  transition:width .25s ease;
+}
+.cons-note{
+  margin:5px 0 0;font-size:.79rem;font-weight:700;line-height:1.35;
+}
+.cons-note.suspect{color:var(--warn)}
+.cons-note.solid{color:var(--ok)}
+.cons-note.dry{color:var(--no)}
+
+.btns{display:flex;gap:8px}
+button,select,input,textarea{font:inherit}
+button{flex:1;min-height:44px;font-weight:700;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .1s ease,opacity .15s ease}
+button:active:not(:disabled){transform:scale(.985)}
+button.yes{border-color:var(--ok);color:var(--ok);background:var(--card)}
+button.no{border-color:var(--no);color:var(--no);background:var(--card)}
+button.primary{background:var(--btn);border-color:var(--btn);color:var(--btn-fg)}
+button.danger{background:var(--no);border-color:var(--no);color:#fff}
+button:disabled{opacity:.48;cursor:not-allowed}
+
+form{display:flex;gap:8px}
+.form-col{flex-direction:column}
+input,textarea,select{flex:1;min-width:0;min-height:44px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--text)}
+form button{flex:0 0 auto;background:var(--btn);border-color:var(--btn);color:var(--btn-fg)}
+.msg{color:var(--muted);text-align:center;padding:20px 8px;font-size:.95rem}
+.err{color:var(--no);font-weight:700;font-size:.92rem}
+
+.brand{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+.logo{background:#123a6b;color:#fff;font-weight:800;letter-spacing:.08em;padding:6px 10px;border-radius:8px;border-bottom:3px solid var(--acc)}
+.tag{color:var(--muted);font-size:.85rem;font-weight:700}
+.stripe{height:4px;border-radius:2px;margin:0 0 14px;background:linear-gradient(90deg,#078930 0 33.3%,#fcdd09 33.3% 66.6%,#da121a 66.6%)}
+
+.hero{position:relative;overflow:hidden;border-radius:18px;margin:4px 0 12px;color:#fff;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y;box-shadow:var(--shadow)}
+.hero:active{cursor:grabbing}
+.track{display:flex;width:100%;transition:transform .5s cubic-bezier(.22,1,.36,1);will-change:transform}
+.slide{flex:0 0 100%;width:100%;min-width:100%;padding:20px 18px 32px;text-align:center}
+.s1{background:linear-gradient(135deg,#6a3fb5,#2a6fdb)}
+.s2{background:linear-gradient(135deg,#0f8a4f,#17a2b8)}
+.s3{background:linear-gradient(135deg,#c9701f,#b83227)}
+.slide .ico{font-size:2.1rem}
+.slide h2{margin:6px 0 6px;font-size:1.22rem}
+.slide p{margin:0 auto;max-width:34ch;font-size:.96rem;line-height:1.5;opacity:.98}
+.dots{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:center;gap:8px}
+.dots button{flex:none;min-height:0;width:9px;height:9px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.45)}
+.dots button.on{background:#fff;transform:scale(1.15)}
+.hero.compact .slide{padding:11px 14px 24px}
+.hero.compact .slide .ico{font-size:1.45rem}
+.hero.compact .slide h2{font-size:1.02rem;margin:2px 0}
+.hero.compact .slide p{font-size:.86rem}
+.hero.compact .dots{bottom:6px}
+
+.note{background:var(--card);border:1.5px solid var(--line);border-left:4px solid var(--btn);border-radius:14px;padding:12px 14px;margin:0 0 12px;font-size:.95rem;line-height:1.5;color:var(--text)}
+.note-details{padding:0;overflow:hidden}
+.note-summary{
+  list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:11px 14px;font-weight:800;font-size:.92rem;color:var(--text);cursor:pointer;
+  user-select:none;-webkit-user-select:none;
+}
+.note-summary::-webkit-details-marker{display:none}
+.note-chev{transition:transform .2s ease;font-size:.9rem;color:var(--muted)}
+.note-details[open] .note-chev{transform:rotate(180deg)}
+.note-details .note-list{padding:0 14px 12px}
+.note-list{margin:0;padding:0;list-style:none;display:grid;gap:7px;font-size:.9rem}
+.note-list li{display:flex;align-items:flex-start;gap:8px}
+.note-dot{font-weight:800;flex:none}
+
+.sideline{display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:var(--text);font-size:.92rem;font-weight:700;margin:0 0 12px}
+.linkbtn{flex:none;min-height:0;background:none;border:0;padding:4px 2px;color:var(--btn);font-size:.92rem;font-weight:700;text-decoration:underline}
+.linkbtn.subtle{color:var(--muted);font-size:.82rem;font-weight:700}
+
+/* Personal Daily Block Check-in Card (Resets at Midnight + 30m Change Cooldown) */
+.daily-card{
+  background:var(--card);border:1.5px solid var(--line);border-radius:16px;
+  padding:14px;margin:0 0 10px;box-shadow:var(--shadow);
+  transition:background-color .22s ease,border-color .22s ease;
+}
+.daily-card.confirmed-water{
+  background:var(--ok-card);border-color:var(--ok-border);
+}
+.daily-card.confirmed-none{
+  background:var(--no-card);border-color:var(--no-border);
+}
+.daily-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}
+.daily-head p{margin:0;font-weight:800;font-size:1.06rem}
+.daily-sub{font-size:.78rem;color:var(--muted);font-weight:700;white-space:nowrap}
+.daily-hint{margin:0 0 10px;font-size:.9rem;color:var(--muted)}
+.daily-actions{display:flex;gap:10px}
+.daily-actions button{min-height:48px;font-size:1rem}
+.daily-actions .quick-yes{
+  background:var(--ok);
+  border-color:var(--ok);
+  color:#fff;
+}
+.daily-actions .quick-no{
+  background:var(--card);
+  border-color:var(--no);
+  color:var(--no);
+}
+
+/* Confirmed State inside Daily Card */
+.daily-confirmed-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.daily-verdict{
+  display:flex;align-items:center;gap:8px;
+  font-weight:800;font-size:1rem;margin:0;
+}
+.daily-verdict.ok{color:var(--ok)}
+.daily-verdict.no{color:var(--no)}
+.daily-meta{
+  margin:4px 0 0;font-size:.82rem;color:var(--muted);font-weight:600;
+}
+.daily-change-btn{
+  flex:none;min-height:32px;padding:4px 10px;border-radius:8px;
+  font-size:.8rem;font-weight:700;
+  background:var(--card);border:1px solid var(--line);color:var(--muted);
+}
+.daily-change-btn:not(:disabled){color:var(--text)}
+
+.undo-bar{display:none;align-items:center;justify-content:space-between;gap:12px;background:#12202b;color:#fff;padding:8px 10px 8px 14px;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.22);margin:0 0 10px;font-size:.9rem;font-weight:600}
+.undo-bar.show{display:flex}
+.undo-bar button{flex:none;min-height:36px;padding:6px 14px;border:0;background:#fff;color:#12202b;border-radius:99px}
+
+.summary{color:var(--text);font-size:.94rem;font-weight:800;margin:0 0 10px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+
+/* Pinned Available-Water Blocks Strip above the main list */
+.avail-spotlight{
+  background:var(--ok-card);
+  border:1.5px solid var(--ok-border);
+  border-radius:16px;
+  padding:12px 14px;
+  margin:0 0 12px;
+  box-shadow:0 4px 14px var(--ok-glow);
+}
+.avail-spotlight[hidden]{display:none}
+.spot-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin:0 0 8px;
+}
+.spot-title{
+  font-weight:800;font-size:.96rem;color:var(--ok);margin:0;
+}
+.spot-sub{font-size:.78rem;font-weight:700;color:var(--muted)}
+.spot-pills{
+  display:flex;flex-wrap:wrap;gap:8px;
+}
+.spot-groups{display:grid;gap:10px}
+.spot-group-label{
+  font-size:.78rem;font-weight:800;letter-spacing:.02em;text-transform:uppercase;
+  margin:0 0 6px;
+}
+.spot-group-label.ok{color:var(--ok)}
+.spot-group-label.no{color:var(--no)}
+.spot-pill{
+  flex:none;min-height:36px;padding:6px 12px;border-radius:10px;
+  background:var(--card);border:1.5px solid var(--ok-border);color:var(--text);
+  font-size:.86rem;font-weight:800;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.spot-pill.dry{border-color:var(--no-border);background:var(--no-card)}
+.spot-pill .dot-g{
+  font-size:.72rem;padding:1px 6px;border-radius:99px;font-weight:800;
+}
+.spot-pill .dot-g.f{background:var(--fem-bg);color:var(--fem-accent)}
+.spot-pill .dot-g.m{background:var(--male-bg);color:var(--male-accent)}
+.spot-pill .spot-pct{color:var(--ok);font-weight:800}
+.spot-pill.dry .spot-pct{color:var(--no)}
+.spot-pill .spot-age{font-size:.72rem;font-weight:600;color:var(--muted)}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--bg);padding:8px 0;margin:0 0 8px;box-shadow:0 6px 10px -8px rgba(0,0,0,.25)}
+.chips{display:flex;gap:8px;margin-bottom:8px}
+.chip{min-height:40px;padding:8px 10px;border-radius:99px;font-size:.9rem}
+.chip.on{background:var(--btn);border-color:var(--btn);color:var(--btn-fg)}
+.srow{display:flex;gap:8px}
+.srow .chip{flex:none;padding:8px 14px;white-space:nowrap}
+
+.tiprow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:auto 0 8px;min-height:32px}
+.tip{font-size:.86rem;font-weight:600;color:var(--muted)}
+.confirm{flex:none;min-height:32px;padding:4px 11px;font-size:.8rem;border-radius:8px;background:var(--unkbg);border-color:var(--line)}
+
+.card.in{animation:pop .26s ease both}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#list{transition:min-height .25s ease}
+
+.addcard{padding-left:14px}
+.addcard::before{display:none}
+.collapsed-link{display:inline-flex;align-items:center;gap:6px;min-height:36px;color:var(--btn);font-weight:700;font-size:.92rem;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;justify-content:flex-start}
+#addWrap[hidden]{display:none}
+#addWrap{margin-top:10px}
+
+.foot{color:var(--muted);font-size:.84rem;text-align:center;margin:14px 0 0}
+
+.toast{position:fixed;left:50%;bottom:calc(62px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#12202b;color:#fff;padding:10px 16px;border-radius:99px;font-size:.9rem;font-weight:600;z-index:30;opacity:0;pointer-events:none;transition:opacity .22s ease;max-width:92%;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.toast.show{opacity:1}
+
+.fb-bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);padding:4px 12px calc(4px + env(safe-area-inset-bottom,0px));text-align:center;font-size:.86rem;color:var(--muted)}
+.fb-bar button{flex:none;min-height:40px;background:none;border:0;padding:6px 10px;font-size:.88rem;font-weight:700;color:var(--btn)}
+
+.overlay{position:fixed;inset:0;background:rgba(8,15,22,.48);backdrop-filter:blur(2px);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.overlay.open{display:flex}
+.overlay.center{align-items:center;padding:16px;z-index:25}
+.sheet{background:var(--card);width:100%;max-width:600px;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));max-height:88vh;overflow:auto;box-shadow:0 16px 40px rgba(0,0,0,.25)}
+.overlay.center .sheet{border-radius:20px;max-width:440px}
+.sheet h3{margin:0 0 8px;font-size:1.2rem;line-height:1.3}
+.sheet p{margin:0 0 14px;color:var(--text);opacity:.88;font-size:.96rem;line-height:1.55}
+.sheet textarea{width:100%;min-height:96px;resize:vertical;margin-bottom:10px}
+.sheet .actions{display:flex;gap:8px}
+.sheet .actions button small{display:block;font-weight:600;opacity:.9}
+.look-btn{margin-top:12px}
+
+.switch-box{
+  background:var(--warnbg);border:1px solid var(--warn-border);color:var(--text);
+  border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:.88rem;line-height:1.45;
+}
+.switch-label{display:block;font-weight:800;font-size:.88rem;margin:0 0 6px}
+.switch-input{width:100%;margin-bottom:10px;font-weight:700}
+
+.layout{display:flex;flex-direction:column}
+.side,.content{display:contents}
+@media (max-width:899px){
+  .brand,.stripe,.hist,.tiprow{display:none}
+  .hero{order:-3;margin:0 0 10px}
+  .note{order:-2;margin:0 0 8px}
+  .note-summary{padding:9px 12px;font-size:.86rem}
+  .note-details .note-list{padding:0 12px 10px;font-size:.82rem}
+  h1{font-size:1.25rem;margin:2px 0 2px}
+  .sub{font-size:.88rem;margin:0 0 8px}
+  .sideline{font-size:.84rem;margin:0 0 8px}
+  h1,.sub,.sideline{order:-2}
+  .summary{order:-1;padding:8px 10px;font-size:.86rem;margin-bottom:8px}
+  .daily-card,.undo-bar{order:0;padding:10px 12px;margin-bottom:8px}
+  .bar{order:1;padding:6px 0;margin-bottom:6px}
+  .avail-spotlight{order:2;padding:10px 12px;margin-bottom:8px}
+  #list{order:3;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #list .card{margin-bottom:0;padding:10px 10px 10px 13px;border-radius:12px}
+  #list .row{gap:5px}
+  #list .name{font-size:1rem}
+  #list .dorm-tag,#list .my-home-tag,#list .sync-pill{font-size:.65rem;padding:1px 6px}
+  #list .badge{font-size:.72rem;padding:4px 7px;width:100%}
+  #list .report-age{font-size:.65rem}
+  #list .when{font-size:.74rem;margin:4px 0 6px}
+  #list .consensus{padding:6px 8px;margin:0 0 8px}
+  #list .cons-top{font-size:.72rem;margin-bottom:4px;flex-wrap:wrap;gap:4px}
+  #list .cons-counts{font-size:.68rem}
+  #list .cons-note{font-size:.7rem}
+  #list .btns{gap:5px}
+  #list .btns button{min-height:40px;padding:6px 6px;font-size:.75rem;border-radius:9px}
+  .addcard{order:4;margin-top:8px}
+}
+@media (min-width:900px){
+  main{max-width:1180px;padding:28px 28px 88px}
+  .layout{display:grid;grid-template-columns:minmax(310px,360px) minmax(0,1fr);gap:32px;align-items:start}
+  .side{display:block;position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;padding-right:4px}
+  .content{display:block}
+  #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  #list .card{margin-bottom:0}
+  #list>.msg{grid-column:1/-1}
+  .slide{padding:30px 22px 40px}
+  .slide h2{font-size:1.35rem}
+  h1{font-size:1.7rem}
+  .overlay{align-items:center}
+  .sheet{border-radius:20px;max-width:500px}
+}
+@media (min-width:1400px){
+  main{max-width:1400px}
+  #list{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--btn);outline-offset:2px}
+@media (hover:hover){
+  button:not(:disabled):hover{border-color:var(--btn)}
+  button.primary:not(:disabled):hover{background:var(--btn-hover);border-color:var(--btn-hover)}
+  .card:hover{box-shadow:0 6px 18px rgba(16,32,45,.09)}
+}
+@media (prefers-reduced-motion:reduce){
+  .track,.card,.toast,button{transition:none}
+  .card.in{animation:none}
+}
+
+/* Prominent PWA Install Banner */
+.install-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  background:linear-gradient(135deg,#0b5cad,#123a6b);
+  color:#fff;border-radius:16px;padding:14px 16px;margin:0 0 12px;
+  box-shadow:0 6px 18px rgba(11,92,173,.22);
+}
+.install-banner[hidden]{display:none}
+.install-banner-text{min-width:0;flex:1}
+.install-banner-title{margin:0;font-weight:800;font-size:1rem;line-height:1.25}
+.install-banner-sub{margin:2px 0 0;font-size:.84rem;opacity:.92;line-height:1.3}
+.install-cta{
+  flex:none;min-height:46px;padding:10px 18px;border-radius:12px;
+  background:#f2a900;border:0;color:#10202d;
+  font-size:.94rem;font-weight:800;white-space:nowrap;
+  box-shadow:0 3px 10px rgba(0,0,0,.18);
+}
+.install-cta:active{transform:scale(.97)}
+@media (max-width:480px){
+  .install-banner{flex-direction:column;align-items:stretch;text-align:left;gap:10px;padding:13px 14px}
+  .install-cta{width:100%;font-size:.98rem;min-height:48px}
+}
+@media (max-width:899px){
+  .install-banner{order:-1}
+}
+.ios-steps{margin:0 0 14px;padding-left:18px;font-size:.94rem;line-height:1.6}
+.ios-steps li{margin-bottom:4px}
+</style>
+</head>
+<body>
+<main>
+  <div class="layout">
+    <aside class="side">
+      <div class="brand">
+        <span class="logo">AASTU</span>
+        <span class="tag">University for Industry</span>
+      </div>
+      <div class="stripe"></div>
+
+      <div class="hero" aria-roledescription="carousel">
+        <div class="track" id="track">
+          <div class="slide s1">
+            <div class="ico" aria-hidden="true">🤝</div>
+            <h2>This runs on trust</h2>
+            <p>Student reports only. Check the shower first.</p>
+          </div>
+          <div class="slide s2">
+            <div class="ico" aria-hidden="true">📣</div>
+            <h2>See it, say it</h2>
+            <p>One tap saves neighbors a wasted walk.</p>
+          </div>
+          <div class="slide s3">
+            <div class="ico" aria-hidden="true">🌱</div>
+            <h2>Help fellow students</h2>
+            <p>Water running or dry—share what you see.</p>
+          </div>
+        </div>
+        <div class="dots" id="dots">
+          <button type="button" class="on" aria-label="Slide 1" aria-current="true"></button>
+          <button type="button" aria-label="Slide 2"></button>
+          <button type="button" aria-label="Slide 3"></button>
+        </div>
+      </div>
+
+      <h1>💧 AASTU Water Check</h1>
+      <p class="sub">Student-run tracker for Blocks 1–30. Check anytime or report whenever you check a shower.</p>
+      <details class="note note-details">
+        <summary class="note-summary">
+          <span>ℹ️ How it works</span>
+          <span class="note-chev" aria-hidden="true">▾</span>
+        </summary>
+        <ul class="note-list">
+          <li><span class="note-dot">🟢</span><span><strong>Running</strong> when most recent eyes say water is on.</span></li>
+          <li><span class="note-dot">🔴</span><span><strong>Dry</strong> when most recent reports say taps are off.</span></li>
+          <li><span class="note-dot">🟠</span><span><strong>Split</strong> while reports are tied; settles automatically.</span></li>
+          <li><span class="note-dot">⚡</span><span><strong>Quick strip</strong> groups running &amp; dry blocks for fast jumps.</span></li>
+        </ul>
+      </details>
+      <p class="sideline" id="sideLine"></p>
+
+      <div class="card addcard">
+        <button type="button" class="collapsed-link" id="addToggle" aria-expanded="false" aria-controls="addWrap">＋ Building not listed?</button>
+        <div id="addWrap" hidden>
+          <form id="add">
+            <input id="newName" maxlength="40" placeholder="Building or block name" autocomplete="off" aria-label="Building or block name">
+            <button type="submit">Add</button>
+          </form>
+          <p id="status" class="when status-msg" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </aside>
+
+    <section class="content">
+      <div class="install-banner" id="pwaInstallBanner" hidden>
+        <div class="install-banner-text">
+          <p class="install-banner-title">📲 Install AASTU Water Check</p>
+          <p class="install-banner-sub">Add to your Home Screen for faster one-tap checks — works like a real app.</p>
+        </div>
+        <button type="button" id="pwaInstallBtn" class="install-cta" aria-label="Install AASTU Water Check app">Install App</button>
+      </div>
+
+      <p class="summary" id="summary" role="status" aria-live="polite"></p>
+
+      <!-- Daily Home-Block Status Card (Resets at Midnight + 30m Change Cooldown) -->
+      <div class="daily-card" id="dailyCard"></div>
+
+      <div class="undo-bar" id="undoBar" role="status" aria-live="polite">
+        <span id="undoText">Report saved</span>
+        <button id="undoButton" type="button">Undo</button>
+      </div>
+
+      <div class="bar">
+        <div class="chips" id="chips">
+          <button type="button" class="chip on" data-g="all">All</button>
+          <button type="button" class="chip" data-g="f">🌸 Female · 1–8</button>
+          <button type="button" class="chip" data-g="m">🛡️ Male · 9–30</button>
+        </div>
+        <div class="srow">
+          <input id="q" type="search" placeholder="Search block number, e.g. 12" autocomplete="off" aria-label="Search for a block">
+          <button type="button" class="chip" id="availBtn" aria-pressed="false">✅ Has water</button>
+        </div>
+      </div>
+
+      <!-- Pinned Water Status Spotlight (Running & Dry) -->
+      <div class="avail-spotlight" id="availSpotlight" hidden>
+        <div class="spot-head">
+          <p class="spot-title" id="spotTitle">💧 Live Block Snapshot</p>
+          <span class="spot-sub">Most recent first · Tap to view</span>
+        </div>
+        <div class="spot-groups" id="spotPills"></div>
+      </div>
+
+      <div id="list"><p class="msg">Loading…</p></div>
+    </section>
+  </div>
+
+  <p class="foot" id="foot">Reports and feedback are currently saved on this device.</p>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- First-Open Daily Prompt Modal (Optional, Dismissible Once Per Day) -->
+<div class="overlay center" id="dailyPromptOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dailyPromptTitle">
+    <h3 id="dailyPromptTitle">Is there shower water in your block today?</h3>
+    <p id="dailyPromptDesc">Optional — report only when you check, or close to browse.</p>
+    <div class="actions" style="margin-bottom:10px">
+      <button type="button" class="primary" id="dailyPromptYes" style="background:var(--ok);border-color:var(--ok);color:#fff">Yes, there is water</button>
+      <button type="button" class="no" id="dailyPromptNo">No water</button>
+    </div>
+    <button type="button" class="linkbtn look-btn" id="dailyPromptDismiss">Just looking / close</button>
+  </div>
+</div>
+
+<!-- Initial Dorm Selection Modal (Optional Home Block for Zero-Friction Daily Check-in) -->
+<div class="overlay center" id="sideOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sideTitle">
+    <h3 id="sideTitle">Which dorm section do you live in?</h3>
+    <p>Female: Blocks 1–8 · Male: Blocks 9–30. Pick your section.</p>
+    <div style="margin-bottom:12px">
+      <label class="switch-label" for="homeBlockSelect">Home block (optional)</label>
+      <select id="homeBlockSelect" aria-label="Select your home block">
+        <option value="">Choose later</option>
+      </select>
+    </div>
+    <div class="actions">
+      <button type="button" class="primary" id="sideF">🌸 Female dorms<small>Blocks 1–8</small></button>
+      <button type="button" class="primary" id="sideM">🛡️ Male dorms<small>Blocks 9–30</small></button>
+    </div>
+    <button type="button" class="linkbtn look-btn" id="sideLook">Just looking for now</button>
+  </div>
+</div>
+
+<!-- High-Friction Dorm Switch Modal -->
+<div class="overlay center" id="switchSideOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="switchSideTitle">
+    <h3 id="switchSideTitle">Switch dorm section?</h3>
+    <p id="switchSideDesc"></p>
+    <div class="switch-box" id="switchFrictionBox">
+      24h cooldown after switching. Type <strong id="switchPhrase">SWITCH TO MALE</strong> to confirm.
+    </div>
+    <label class="switch-label" for="switchInput" id="switchLabel">Confirmation phrase</label>
+    <input class="switch-input" id="switchInput" type="text" autocomplete="off" spellcheck="false" placeholder="Type confirmation phrase">
+    <div class="actions">
+      <button type="button" id="switchCancel">Keep current</button>
+      <button type="button" class="danger" id="switchConfirm" disabled>Switch section</button>
+    </div>
+    <p id="switchErr" class="err status-msg" role="alert"></p>
+  </div>
+</div>
+
+<!-- Change Specific Home Block Modal -->
+<div class="overlay center" id="changeBlockOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="changeBlockTitle">
+    <h3 id="changeBlockTitle">Change your home block</h3>
+    <p>Pick the block you actually live in for daily check-ins.</p>
+    <select id="changeBlockSelect" aria-label="Choose your home block" style="width:100%"></select>
+    <div class="actions" style="margin-top:12px">
+      <button type="button" id="changeBlockCancel">Cancel</button>
+      <button type="button" class="primary" id="changeBlockSave">Save block</button>
+    </div>
+  </div>
+</div>
+
+<!-- Home Block Picker (for First-Time Daily Check-in) -->
+<div class="overlay center" id="blockPickerOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="blockPickerTitle">
+    <h3 id="blockPickerTitle">Which block is your dorm?</h3>
+    <p id="blockPickerDesc">Choose your block for faster check-ins.</p>
+    <form id="blockPickerForm" class="form-col">
+      <select id="blockPicker" required aria-label="Choose your block">
+        <option value="">Choose your block</option>
+      </select>
+      <div class="actions">
+        <button type="button" id="blockPickerCancel">Cancel</button>
+        <button type="submit" class="primary" id="blockPickerSubmit">Confirm</button>
+      </div>
+    </form>
+    <p id="blockPickerErr" class="err status-msg" role="alert"></p>
+  </div>
+</div>
+
+<!-- Card Tap Pre-Report Confirmation -->
+<div class="overlay center" id="preReportOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="preReportTitle">
+    <h3 id="preReportTitle">Confirm your report</h3>
+    <p id="preReportText"></p>
+    <div class="actions">
+      <button type="button" id="preReportCancel">Cancel</button>
+      <button type="button" class="primary" id="preReportGo">Submit report</button>
+    </div>
+  </div>
+</div>
+
+<div class="fb-bar">Questions or ideas? <button type="button" id="fbOpen" aria-label="Send feedback">💬 Send feedback</button></div>
+
+<div class="overlay" id="fbOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbTitle">
+    <h3 id="fbTitle">Your feedback</h3>
+    <p>Report an issue or share an idea.</p>
+    <textarea id="fbText" maxlength="500" placeholder="Write here…"></textarea>
+    <div class="actions">
+      <button type="button" id="fbClose">Close</button>
+      <button type="button" class="primary" id="fbSend">Send</button>
+    </div>
+    <p id="fbMsg" class="status-msg" role="status" aria-live="polite"></p>
+  </div>
+</div>
+
+
+<!-- Quick Status Strip Block Detail Modal -->
+<div class="overlay center" id="blockDetailOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="blockDetailTitle">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+      <h3 id="blockDetailTitle" style="margin:0">Block details</h3>
+      <button type="button" id="blockDetailClose" style="flex:none;min-height:36px;padding:4px 12px;border-radius:99px;font-size:.85rem">Close</button>
+    </div>
+    <div id="blockDetailBody"></div>
+  </div>
+</div>
+
+<!-- iOS Install Guide (Safari has no beforeinstallprompt) -->
+<div class="overlay center" id="iosInstallOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="iosInstallTitle">
+    <h3 id="iosInstallTitle">Install AASTU Check on iPhone</h3>
+    <p>Add this tracker to your Home Screen for quick one-tap access like a native app:</p>
+    <ol class="ios-steps">
+      <li>Tap the <strong>Share</strong> button in Safari (square with an arrow pointing up).</li>
+      <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+      <li>Tap <strong>Add</strong> in the top-right corner.</li>
+    </ol>
+    <div class="actions">
+      <button type="button" class="primary" id="iosInstallClose">Got it</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // Daily check-in resets at local midnight; changing today's status has a 30-min anti-spam cooldown (allows 45m water return updates)
+  const DAILY_CHANGE_COOLDOWN_MS = 30 * 60 * 1000;
+  // Other blocks in your section have a 2-hour cooldown per block to balance coverage and anti-spam
+  const OTHER_BLOCK_COOLDOWN_MS = 2 * 60 * 60 * 1000;
+  const SIDE_SWITCH_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+  // Exact 3-hour boundary for active yellow/amber ambiguity; after 3h, resolves strictly to Green or Red
+  const AMBER_BOUNDARY_MS = 3 * 60 * 60 * 1000;
+  // Fresh window for active water availability is 4 hours; older reports stay visible with clear age/staleness cues
+  const FRESH_WATER_WINDOW_MS = 4 * 60 * 60 * 1000;
+  const STALE_WINDOW_MS = FRESH_WATER_WINDOW_MS;
+  const UNDO_WINDOW_MS = 8 * 1000;
+  const MAX_HISTORY = 30;
+
+  const BLOCKS = Array.from({ length: 30 }, (_, idx) => {
+    const n = idx + 1;
+    return { id: `block-${n}`, name: `Block ${n}`, status: '', updatedAt: 0, history: [] };
+  });
+
+  const el = {
+    search: document.getElementById('q'),
+    availBtn: document.getElementById('availBtn'),
+    availSpotlight: document.getElementById('availSpotlight'),
+    spotTitle: document.getElementById('spotTitle'),
+    spotPills: document.getElementById('spotPills'),
+    dailyCard: document.getElementById('dailyCard'),
+    list: document.getElementById('list'),
+    summary: document.getElementById('summary'),
+    status: document.getElementById('status'),
+    toast: document.getElementById('toast'),
+    sideLine: document.getElementById('sideLine'),
+    sideOverlay: document.getElementById('sideOverlay'),
+    homeBlockSelect: document.getElementById('homeBlockSelect'),
+    switchSideOverlay: document.getElementById('switchSideOverlay'),
+    switchSideDesc: document.getElementById('switchSideDesc'),
+    switchPhrase: document.getElementById('switchPhrase'),
+    switchInput: document.getElementById('switchInput'),
+    switchConfirm: document.getElementById('switchConfirm'),
+    switchErr: document.getElementById('switchErr'),
+    blockPickerOverlay: document.getElementById('blockPickerOverlay'),
+    blockPickerDesc: document.getElementById('blockPickerDesc'),
+    blockPicker: document.getElementById('blockPicker'),
+    blockPickerSubmit: document.getElementById('blockPickerSubmit'),
+    blockPickerErr: document.getElementById('blockPickerErr'),
+    dailyPromptOverlay: document.getElementById('dailyPromptOverlay'),
+    dailyPromptTitle: document.getElementById('dailyPromptTitle'),
+    dailyPromptDesc: document.getElementById('dailyPromptDesc'),
+    preReportOverlay: document.getElementById('preReportOverlay'),
+    preReportText: document.getElementById('preReportText'),
+    fbOverlay: document.getElementById('fbOverlay'),
+    fbText: document.getElementById('fbText'),
+    fbMsg: document.getElementById('fbMsg'),
+    undoBar: document.getElementById('undoBar'),
+    undoText: document.getElementById('undoText'),
+    foot: document.getElementById('foot'),
+    track: document.getElementById('track'),
+    dots: Array.from(document.querySelectorAll('#dots button')),
+    chips: Array.from(document.querySelectorAll('#chips .chip'))
+  };
+
+  function getStore(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function setStore(key, val) {
+    try { localStorage.setItem(key, val); } catch {}
+  }
+  function delStore(key) {
+    try { localStorage.removeItem(key); } catch {}
+  }
+
+  function localDayKey(ts = Date.now()) {
+    const d = new Date(ts);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function getDailyCheckin() {
+    try {
+      const raw = getStore('aastu-daily-checkin');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || parsed.day !== localDayKey()) {
+        // Automatically expires at midnight (tomorrow)
+        delStore('aastu-daily-checkin');
+        return null;
+      }
+      if (parsed.status !== 'water' && parsed.status !== 'none') return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  function setDailyCheckin(blockId, status) {
+    const payload = {
+      day: localDayKey(),
+      blockId,
+      status,
+      at: Date.now()
+    };
+    setStore('aastu-daily-checkin', JSON.stringify(payload));
+    return payload;
+  }
+
+  const state = {
+    group: 'all',
+    animate: false,
+    onlyWater: false,
+    loaded: false,
+    syncing: false,
+    syncError: '',
+    rows: [],
+    mySide: null,
+    myHomeBlock: null,
+    pendingSideAction: null,
+    pendingReport: null,
+    quickStatus: null,
+    undoState: null,
+    undoTimer: null
+  };
+
+  const savedGroup = getStore('aastu-group');
+  if (savedGroup === 'f' || savedGroup === 'm') state.group = savedGroup;
+  const savedSide = getStore('aastu-side');
+  if (savedSide === 'f' || savedSide === 'm') state.mySide = savedSide;
+  const savedHome = getStore('aastu-home-block');
+  if (savedHome) state.myHomeBlock = savedHome;
+
+  /* ---------- Shared Cloud Backend (Firebase Realtime Database REST + Smart Polling) ---------- */
+  const FIREBASE = {
+    // Example: 'https://your-project-id-default-rtdb.firebaseio.com' or 'https://your-project-id-default-rtdb.europe-west1.firebasedatabase.app'
+    databaseURL: 'https://aastu-water-check-default-rtdb.europe-west1.firebasedatabase.app',
+    pollIntervalMs: 45 * 1000
+  };
+
+  function getFbBaseUrl() {
+    return String(FIREBASE.databaseURL || '').trim().replace(/\/+$/, '');
+  }
+
+  function hasFirebaseConfig() {
+    const u = getFbBaseUrl();
+    return Boolean(
+      u &&
+      /^https:\/\//.test(u) &&
+      !u.includes('YOUR-PROJECT-ID') &&
+      !u.includes('your-project-id')
+    );
+  }
+
+  function mapFirebaseBuildings(data) {
+    if (!data || typeof data !== 'object') return [];
+    const list = Array.isArray(data) ? data : Object.values(data);
+    return list
+      .filter(item => item && typeof item === 'object')
+      .map(item => normBuilding({
+        id: item.id,
+        name: item.name,
+        status: item.status,
+        updatedAt: Number(item.updatedAt ?? item.updated_at) || 0,
+        history: Array.isArray(item.history) ? item.history : []
+      }, item.id));
+  }
+
+  function toFirebaseBuilding(doc) {
+    return {
+      id: doc.id,
+      name: doc.name,
+      status: doc.status || '',
+      updatedAt: Number(doc.updatedAt) || 0,
+      history: Array.isArray(doc.history) ? doc.history.slice(-MAX_HISTORY) : []
+    };
+  }
+
+  /* ---------- Persistence Layer (IndexedDB with memory fallback) ---------- */
+  const db = (() => {
+    let instance = null;
+    let usingMemory = false;
+    const mem = { buildings: [], feedback: [] };
+
+    function open(done) {
+      try {
+        const req = indexedDB.open('aastu-water-public', 1);
+        req.onupgradeneeded = () => {
+          const d = req.result;
+          if (!d.objectStoreNames.contains('buildings')) {
+            d.createObjectStore('buildings', { keyPath: 'id' });
+          }
+          if (!d.objectStoreNames.contains('feedback')) {
+            d.createObjectStore('feedback', { keyPath: 'id', autoIncrement: true });
+          }
+        };
+        req.onsuccess = () => { instance = req.result; done(); };
+        req.onerror = () => { usingMemory = true; done(); };
+      } catch {
+        usingMemory = true;
+        done();
+      }
+    }
+
+    function store(name, mode) {
+      return instance.transaction(name, mode).objectStore(name);
+    }
+
+    function readLocalBuildings(cb) {
+      if (usingMemory) { cb(mem.buildings.slice()); return; }
+      try {
+        const req = store('buildings', 'readonly').getAll();
+        req.onsuccess = () => cb((req.result || []).map(x => normBuilding(x, x.id)));
+        req.onerror = () => cb([]);
+      } catch {
+        cb([]);
+      }
+    }
+
+    function getAllBuildings(cb, opts = {}) {
+      const backgroundOnly = Boolean(opts && opts.backgroundOnly);
+      if (hasFirebaseConfig()) {
+        if (!backgroundOnly) {
+          readLocalBuildings(localItems => {
+            if (localItems.length && !state.rows.length) {
+              state.rows = localItems;
+              state.loaded = true;
+              render();
+            }
+          });
+        }
+        fetch(`${getFbBaseUrl()}/buildings.json`, { cache: 'no-store' })
+          .then(async r => {
+            if (!r.ok) {
+              const detail = await r.text().catch(() => '');
+              throw new Error(`HTTP ${r.status}${detail ? ': ' + detail.slice(0, 120) : ''}`);
+            }
+            return r.json();
+          })
+          .then(data => {
+            state.syncError = '';
+            state.syncing = false;
+            const normalized = mapFirebaseBuildings(data);
+            if (!usingMemory && instance) {
+              try {
+                const tx = instance.transaction('buildings', 'readwrite');
+                const st = tx.objectStore('buildings');
+                normalized.forEach(doc => st.put(doc));
+              } catch {}
+            } else {
+              mem.buildings = normalized.slice();
+            }
+            cb(normalized);
+          })
+          .catch(err => {
+            state.syncError = err && err.message ? err.message : 'Network error';
+            state.syncing = false;
+            readLocalBuildings(localItems => cb(localItems));
+          });
+        return;
+      }
+      state.syncing = false;
+      readLocalBuildings(cb);
+    }
+
+    function putBuilding(doc, cb) {
+      const saveLocal = () => {
+        if (usingMemory) {
+          mem.buildings = mem.buildings.filter(x => x.id !== doc.id);
+          mem.buildings.push(doc);
+          return true;
+        }
+        try {
+          instance.transaction('buildings', 'readwrite').objectStore('buildings').put(doc);
+        } catch {}
+        return true;
+      };
+
+      if (hasFirebaseConfig()) {
+        const safeKey = encodeURIComponent(doc.id);
+        fetch(`${getFbBaseUrl()}/buildings/${safeKey}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(toFirebaseBuilding(doc))
+        })
+          .then(async r => {
+            if (!r.ok) {
+              const detail = await r.text().catch(() => '');
+              throw new Error(`HTTP ${r.status}${detail ? ': ' + detail.slice(0, 120) : ''}`);
+            }
+            state.syncError = '';
+            saveLocal();
+            cb(true);
+          })
+          .catch(err => {
+            state.syncError = err && err.message ? err.message : 'Write failed';
+            cb(false);
+          });
+        return;
+      }
+
+      if (usingMemory) {
+        mem.buildings = mem.buildings.filter(x => x.id !== doc.id);
+        mem.buildings.push(doc);
+        cb(true);
+        return;
+      }
+      const req = store('buildings', 'readwrite').put(doc);
+      req.onsuccess = () => cb(true);
+      req.onerror = () => cb(false);
+    }
+
+    function saveFeedbackLocal(entry, cb) {
+      if (usingMemory) {
+        mem.feedback.push({ ...entry, id: Date.now() });
+        cb(true, 'local');
+        return;
+      }
+      try {
+        const req = store('feedback', 'readwrite').add(entry);
+        req.onsuccess = () => cb(true, 'local');
+        req.onerror = () => cb(false, '');
+      } catch {
+        mem.feedback.push({ ...entry, id: Date.now() });
+        cb(true, 'local');
+      }
+    }
+
+    function addFeedback(entry, cb) {
+      const payload = { text: entry.text, at: entry.at || Date.now() };
+      if (hasFirebaseConfig()) {
+        fetch(`${getFbBaseUrl()}/feedback.json`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+          .then(async r => {
+            if (!r.ok) {
+              const detail = await r.text().catch(() => '');
+              throw new Error(`HTTP ${r.status}${detail ? ': ' + detail.slice(0, 100) : ''}`);
+            }
+            saveFeedbackLocal(payload, () => cb(true, 'cloud'));
+          })
+          .catch(err => {
+            const reason = err && err.message ? err.message : 'Network error';
+            saveFeedbackLocal(payload, savedLocally => cb(savedLocally, savedLocally ? `local (${reason})` : reason));
+          });
+        return;
+      }
+      saveFeedbackLocal(payload, (ok, mode) => cb(ok, mode));
+    }
+
+    return {
+      open,
+      getAllBuildings,
+      putBuilding,
+      addFeedback,
+      isMemoryOnly: () => usingMemory
+    };
+  })();
+
+  /* ---------- Domain & Consensus Intelligence ---------- */
+  function normBuilding(d, id) {
+    return {
+      id,
+      name: String(d.name || id).slice(0, 40),
+      status: d.status === 'water' || d.status === 'none' ? d.status : '',
+      updatedAt: Number(d.updatedAt) || 0,
+      history: Array.isArray(d.history) ? d.history.filter(e => e && (e.s === 'water' || e.s === 'none') && Number(e.at) > 0) : []
+    };
+  }
+
+  function slug(s) {
+    return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  }
+
+  function getHistory(r) {
+    if (Array.isArray(r.history) && r.history.length) return r.history;
+    return r.updatedAt && r.status ? [{ s: r.status, at: r.updatedAt }] : [];
+  }
+
+  function allRows() {
+    const map = new Map(BLOCKS.map(b => [b.id, b]));
+    for (const r of state.rows) {
+      map.set(r.id, r);
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { numeric: true })
+    );
+  }
+
+  function sideOf(id) {
+    const m = /^block-(\d+)$/.exec(id);
+    if (!m) return null;
+    const n = Number(m[1]);
+    if (n >= 1 && n <= 8) return 'f';
+    if (n >= 9 && n <= 30) return 'm';
+    return null;
+  }
+
+  function blockNameById(id) {
+    const found = allRows().find(r => r.id === id);
+    return found ? found.name : id.replace('block-', 'Block ');
+  }
+
+  function sideRange(side) {
+    return side === 'f' ? '🌸 Female dorms · Blocks 1–8' : '🛡️ Male dorms · Blocks 9–30';
+  }
+
+  function ago(ms) {
+    const mins = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins} min ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours} h ago`;
+    const days = Math.floor(hours / 24);
+    return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+  }
+
+  function formatDurationShort(ms) {
+    const hrs = Math.floor(ms / (60 * 60 * 1000));
+    const mins = Math.ceil((ms % (60 * 60 * 1000)) / 60000);
+    if (hrs > 0) return `${hrs}h ${mins > 0 ? `${mins}m` : ''}`.trim();
+    return `${Math.max(1, mins)}m`;
+  }
+
+  function statusLabel(s) {
+    return s === 'water' ? '✅ Shower available' : '❌ No shower';
+  }
+
+  function sayStatus(text, isErr = false) {
+    el.status.textContent = text;
+    el.status.className = 'when status-msg' + (isErr ? ' err' : '');
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    el.toast.textContent = msg;
+    el.toast.className = 'toast show';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.toast.className = 'toast'; }, 3500);
+  }
+
+  /**
+   * Consensus & 3-Hour Boundary Engine
+   */
+  function analyzeBlock(r) {
+    const h = getHistory(r).slice().sort((a, b) => a.at - b.at);
+    const now = Date.now();
+    const cutoff = now - AMBER_BOUNDARY_MS;
+
+    const runs = [];
+    for (let k = h.length - 1; k >= 0; k--) {
+      if (!runs.length || runs[runs.length - 1].s !== h[k].s) {
+        runs.push({ s: h[k].s, at: h[k].at });
+      }
+    }
+
+    if (!r.updatedAt || !r.status) {
+      return {
+        verdict: 'unknown',
+        isFreshWater: false,
+        badgeText: '❔ No report yet',
+        yesCount: 0,
+        noCount: 0,
+        totalCount: 0,
+        yesPct: 0,
+        noPct: 0,
+        note: '',
+        noteKind: '',
+        runs: []
+      };
+    }
+
+    const ageMs = now - r.updatedAt;
+    const isFresh = ageMs <= FRESH_WATER_WINDOW_MS;
+    const recent = h.filter(e => e.at >= cutoff);
+
+    // If no reports in the 3h amber window, resolve based on latest/historical consensus while preserving last status even if 1-3d old
+    if (!recent.length) {
+      const totalYes = h.filter(e => e.s === 'water').length;
+      const totalNo = h.filter(e => e.s === 'none').length;
+      const totalAll = totalYes + totalNo;
+      const yesPct = totalAll ? Math.round((totalYes / totalAll) * 100) : (r.status === 'water' ? 100 : 0);
+      const noPct = 100 - yesPct;
+
+      const resolvedToWater = r.status === 'water';
+
+      const verdict = resolvedToWater ? 'water' : 'none';
+      const staleTag = isFresh ? '' : ` · Older (${ago(r.updatedAt)})`;
+      const badgeText = resolvedToWater
+        ? `✅ Water (${yesPct}% Yes)${staleTag}`
+        : `❌ No water (${noPct}% No)${staleTag}`;
+      const note = isFresh
+        ? `Resolved after 3h (${totalYes} Yes / ${totalNo} No).`
+        : `Last known status from ${ago(r.updatedAt)} — verify if checking now.`;
+
+      return {
+        verdict,
+        isFreshWater: resolvedToWater && isFresh,
+        badgeText,
+        yesCount: totalYes,
+        noCount: totalNo,
+        totalCount: totalAll,
+        yesPct,
+        noPct,
+        note,
+        noteKind: isFresh ? (resolvedToWater ? 'solid' : 'dry') : 'suspect',
+        runs: runs.slice(0, 3)
+      };
+    }
+
+    let yesCount = 0;
+    let noCount = 0;
+
+    for (const e of recent) {
+      if (e.s === 'water') yesCount++;
+      else noCount++;
+    }
+
+    const totalCount = yesCount + noCount;
+    const yesPct = Math.round((yesCount / totalCount) * 100);
+    const noPct = 100 - yesPct;
+
+    const lastTwo = recent.slice(-2);
+    const recentShiftToWater = lastTwo.length === 2 && lastTwo[0].s === 'water' && lastTwo[1].s === 'water' && noCount >= 2;
+    const recentShiftToDry = lastTwo.length === 2 && lastTwo[0].s === 'none' && lastTwo[1].s === 'none' && yesCount >= 2;
+
+    let verdict;
+    let badgeText;
+    let note;
+    let noteKind;
+
+    if (yesCount === noCount) {
+      const minsLeft = Math.max(1, Math.ceil((r.updatedAt + AMBER_BOUNDARY_MS - now) / 60000));
+      verdict = 'contested';
+      badgeText = `⚠️ Split 50/50 (${yesCount}–${noCount})`;
+      note = `50/50 tie (${yesCount}–${noCount}) · ${minsLeft}m left in 3h window.`;
+      noteKind = 'suspect';
+    } else if (yesCount > noCount) {
+      verdict = 'water';
+      badgeText = `✅ Water (${yesPct}% Yes)`;
+      if (recentShiftToWater) {
+        note = `Latest reports show water returned (${yesCount}–${noCount}).`;
+        noteKind = 'solid';
+      } else if (noCount === 1 && yesCount >= 3) {
+        note = `⚠️ 1 No vs ${yesCount} Yes (likely stale/outlier).`;
+        noteKind = 'suspect';
+      } else if (noCount > 0) {
+        note = `Majority water (${yesCount} Yes, ${noCount} No).`;
+        noteKind = 'solid';
+      } else {
+        note = totalCount === 1
+          ? '1 report: water available.'
+          : `All ${yesCount} reports: water available.`;
+        noteKind = 'solid';
+      }
+    } else {
+      verdict = 'none';
+      badgeText = `❌ No water (${noPct}% No)`;
+      if (recentShiftToDry) {
+        note = `Latest reports show no water (${noCount}–${yesCount}).`;
+        noteKind = 'dry';
+      } else if (yesCount === 1 && noCount >= 3) {
+        note = `⚠️ 1 Yes vs ${noCount} No (likely stale/outlier).`;
+        noteKind = 'suspect';
+      } else if (yesCount > 0) {
+        note = `Majority no water (${noCount} No, ${yesCount} Yes).`;
+        noteKind = 'dry';
+      } else {
+        note = totalCount === 1
+          ? '1 report: no water.'
+          : `All ${noCount} reports: no water.`;
+        noteKind = 'dry';
+      }
+    }
+
+    return {
+      verdict,
+      isFreshWater: verdict === 'water' && isFresh,
+      badgeText,
+      yesCount,
+      noCount,
+      totalCount,
+      yesPct,
+      noPct,
+      note,
+      noteKind,
+      runs: runs.slice(0, 3)
+    };
+  }
+
+  /* ---------- Personal Daily Home-Block Card (Resets at Midnight + 30m Change Cooldown) ---------- */
+  function renderDailyCard() {
+    const checkin = getDailyCheckin();
+    el.dailyCard.textContent = '';
+    el.dailyCard.className = 'daily-card' +
+      (checkin ? (checkin.status === 'water' ? ' confirmed-water' : ' confirmed-none') : '');
+
+    if (checkin) {
+      const bName = blockNameById(checkin.blockId);
+      const isWater = checkin.status === 'water';
+      const elapsed = Date.now() - checkin.at;
+      const remaining = DAILY_CHANGE_COOLDOWN_MS - elapsed;
+      const canChange = remaining <= 0;
+
+      const row = document.createElement('div');
+      row.className = 'daily-confirmed-row';
+
+      const left = document.createElement('div');
+      const verdictP = document.createElement('p');
+      verdictP.className = `daily-verdict ${isWater ? 'ok' : 'no'}`;
+      verdictP.textContent = isWater
+        ? `✅ You reported there is water in ${bName} today`
+        : `❌ You reported there is no water in ${bName} today`;
+
+      const metaP = document.createElement('p');
+      metaP.className = 'daily-meta';
+      metaP.textContent = canChange
+        ? `Reported ${ago(checkin.at)} · Refreshes daily`
+        : `Reported ${ago(checkin.at)} · Change unlocks in ${formatDurationShort(remaining)} · Refreshes daily`;
+
+      left.append(verdictP, metaP);
+
+      const changeBtn = document.createElement('button');
+      changeBtn.type = 'button';
+      changeBtn.className = 'daily-change-btn';
+      changeBtn.textContent = canChange ? 'Change' : `Change (${formatDurationShort(remaining)})`;
+      changeBtn.disabled = !canChange;
+      changeBtn.title = canChange
+        ? 'Update your report for today'
+        : `You can change your report after 30 minutes (${formatDurationShort(remaining)} left)`;
+
+      changeBtn.addEventListener('click', () => {
+        if (Date.now() - checkin.at < DAILY_CHANGE_COOLDOWN_MS) {
+          toast(`You can change your answer in ${formatDurationShort(DAILY_CHANGE_COOLDOWN_MS - (Date.now() - checkin.at))}.`);
+          return;
+        }
+        const nextStatus = isWater ? 'none' : 'water';
+        const target = allRows().find(r => r.id === checkin.blockId);
+        if (!target) return;
+        commitDailyCheckin(target, nextStatus, true);
+      });
+
+      row.append(left, changeBtn);
+      el.dailyCard.appendChild(row);
+      return;
+    }
+
+    // Unconfirmed state for today
+    const head = document.createElement('div');
+    head.className = 'daily-head';
+    const title = document.createElement('p');
+    const homeLabel = state.myHomeBlock ? blockNameById(state.myHomeBlock) : 'your block';
+    title.textContent = `Is there shower water in ${homeLabel} today?`;
+
+    const subTag = document.createElement('span');
+    subTag.className = 'daily-sub';
+    subTag.textContent = 'Refreshes daily';
+    head.append(title, subTag);
+
+    const hint = document.createElement('p');
+    hint.className = 'daily-hint';
+    hint.textContent = state.myHomeBlock
+      ? `Confirm ${homeLabel} for today.`
+      : 'Pick Yes or No, then your block.';
+
+    const actions = document.createElement('div');
+    actions.className = 'daily-actions';
+
+    const yesBtn = document.createElement('button');
+    yesBtn.type = 'button';
+    yesBtn.className = 'quick-yes';
+    yesBtn.textContent = 'Yes, there is water';
+    yesBtn.addEventListener('click', () => handleDailyAnswer('water'));
+
+    const noBtn = document.createElement('button');
+    noBtn.type = 'button';
+    noBtn.className = 'quick-no';
+    noBtn.textContent = 'No water';
+    noBtn.addEventListener('click', () => handleDailyAnswer('none'));
+
+    actions.append(yesBtn, noBtn);
+    el.dailyCard.append(head, hint, actions);
+  }
+
+  function handleDailyAnswer(status) {
+    state.quickStatus = status;
+    if (!state.mySide) {
+      openSideModal(() => handleDailyAnswer(status));
+      return;
+    }
+    if (state.myHomeBlock && sideOf(state.myHomeBlock) === state.mySide) {
+      const target = allRows().find(r => r.id === state.myHomeBlock);
+      if (target) {
+        commitDailyCheckin(target, status, false);
+        return;
+      }
+    }
+    openBlockPicker();
+  }
+
+  function commitDailyCheckin(targetBlock, status, isChange = false) {
+    state.myHomeBlock = targetBlock.id;
+    setStore('aastu-home-block', targetBlock.id);
+
+    const previous = {
+      id: targetBlock.id,
+      name: targetBlock.name,
+      status: targetBlock.status || '',
+      updatedAt: targetBlock.updatedAt || 0,
+      history: getHistory(targetBlock).slice()
+    };
+    const prevCheckinRaw = getStore('aastu-daily-checkin');
+    const prevCheckin = prevCheckinRaw ? JSON.parse(prevCheckinRaw) : null;
+
+    const now = Date.now();
+    const nextHistory = getHistory(targetBlock).slice(-(MAX_HISTORY - 1));
+    nextHistory.push({ s: status, at: now });
+    const doc = {
+      id: targetBlock.id,
+      name: targetBlock.name,
+      status,
+      updatedAt: now,
+      history: nextHistory
+    };
+
+    db.putBuilding(doc, ok => {
+      if (!ok) {
+        toast('Could not save your report.');
+        return;
+      }
+      setDailyCheckin(targetBlock.id, status);
+      setStore(`aastu-mine-${targetBlock.id}`, JSON.stringify({ s: status, at: now }));
+      upsertRow(doc);
+      render();
+      showUndo(previous, doc, prevCheckin, false);
+      toast(isChange ? `Updated ${targetBlock.name} for today.` : `Confirmed ${targetBlock.name} for today.`);
+    });
+  }
+
+  function updateSummaryAndSpotlight() {
+    const rows = allRows();
+    const availableBlocks = [];
+    const dryBlocks = [];
+    let contestedBlocks = 0;
+
+    for (const r of rows) {
+      if (!r.updatedAt) continue;
+      const a = analyzeBlock(r);
+      if (a.verdict === 'water') {
+        availableBlocks.push({ r, a });
+      } else if (a.verdict === 'none') {
+        dryBlocks.push({ r, a });
+      } else if (a.verdict === 'contested') {
+        contestedBlocks++;
+      }
+    }
+
+    if (!availableBlocks.length && !dryBlocks.length && !contestedBlocks) {
+      el.summary.textContent = 'Quiet board so far — tap your block when you check.';
+    } else {
+      const parts = [];
+      if (availableBlocks.length) parts.push(`💧 ${availableBlocks.length} running`);
+      if (dryBlocks.length) parts.push(`🚫 ${dryBlocks.length} dry`);
+      if (contestedBlocks) parts.push(`⚠️ ${contestedBlocks} split`);
+      el.summary.textContent = parts.join(' · ');
+    }
+
+    // Sort Quick Status Strip by most recently reported first
+    availableBlocks.sort((x, y) => (y.r.updatedAt || 0) - (x.r.updatedAt || 0));
+    dryBlocks.sort((x, y) => (y.r.updatedAt || 0) - (x.r.updatedAt || 0));
+
+    const isSearching = el.search.value.trim().length > 0;
+    el.spotPills.textContent = '';
+    if (isSearching || (!availableBlocks.length && !dryBlocks.length)) {
+      el.availSpotlight.hidden = true;
+      return;
+    }
+
+    el.availSpotlight.hidden = false;
+    el.spotTitle.textContent = '⚡ Quick Status Strip';
+
+    const buildPill = ({ r, a }, isDry) => {
+      const bs = sideOf(r.id);
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = isDry ? 'spot-pill dry' : 'spot-pill';
+      pill.setAttribute('aria-label', `View ${r.name} details`);
+
+      if (bs) {
+        const tag = document.createElement('span');
+        tag.className = `dot-g ${bs}`;
+        tag.textContent = bs === 'f' ? '🌸 F' : '🛡️ M';
+        pill.appendChild(tag);
+      }
+
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = r.name;
+
+      const pctSpan = document.createElement('span');
+      pctSpan.className = 'spot-pct';
+      pctSpan.textContent = isDry ? 'Dry' : 'On';
+
+      const ageSpan = document.createElement('span');
+      ageSpan.className = 'spot-age';
+      ageSpan.textContent = `· ${ago(r.updatedAt)}`;
+
+      pill.append(nameSpan, pctSpan, ageSpan);
+      pill.addEventListener('click', () => openBlockDetailModal(r));
+      return pill;
+    };
+
+    if (availableBlocks.length) {
+      const wrap = document.createElement('div');
+      const lbl = document.createElement('p');
+      lbl.className = 'spot-group-label ok';
+      lbl.textContent = 'Water available';
+      const row = document.createElement('div');
+      row.className = 'spot-pills';
+      availableBlocks.forEach(item => row.appendChild(buildPill(item, false)));
+      wrap.append(lbl, row);
+      el.spotPills.appendChild(wrap);
+    }
+
+    if (dryBlocks.length) {
+      const wrap = document.createElement('div');
+      const lbl = document.createElement('p');
+      lbl.className = 'spot-group-label no';
+      lbl.textContent = 'Buildings with no water';
+      const row = document.createElement('div');
+      row.className = 'spot-pills';
+      dryBlocks.forEach(item => row.appendChild(buildPill(item, true)));
+      wrap.append(lbl, row);
+      el.spotPills.appendChild(wrap);
+    }
+  }
+
+  const blockDetailOverlay = document.getElementById('blockDetailOverlay');
+  const blockDetailTitle = document.getElementById('blockDetailTitle');
+  const blockDetailBody = document.getElementById('blockDetailBody');
+  const blockDetailClose = document.getElementById('blockDetailClose');
+
+  function closeBlockDetailModal() {
+    if (blockDetailOverlay) blockDetailOverlay.className = 'overlay center';
+  }
+  if (blockDetailClose) blockDetailClose.addEventListener('click', closeBlockDetailModal);
+  if (blockDetailOverlay) {
+    blockDetailOverlay.addEventListener('click', e => {
+      if (e.target === blockDetailOverlay) closeBlockDetailModal();
+    });
+  }
+
+  function openBlockDetailModal(r) {
+    if (!blockDetailOverlay || !blockDetailBody) return;
+    const analysis = analyzeBlock(r);
+    const badgeState = analysis.verdict;
+    const bs = sideOf(r.id);
+    const otherDorm = Boolean(bs) && Boolean(state.mySide) && state.mySide !== bs;
+    const isHomeBlock = state.myHomeBlock === r.id;
+
+    blockDetailTitle.textContent = r.name;
+    blockDetailBody.textContent = '';
+
+    const card = document.createElement('div');
+    const dormClass = bs === 'f' ? ' dorm-f' : bs === 'm' ? ' dorm-m' : '';
+    const stateClass = badgeState === 'water'
+      ? ' state-water'
+      : badgeState === 'none'
+        ? ' state-none'
+        : badgeState === 'contested'
+          ? ' state-contested'
+          : '';
+    card.className = 'card' + dormClass + stateClass;
+    card.style.marginBottom = '0';
+
+    const top = document.createElement('div');
+    top.className = 'row';
+    const nameLine = document.createElement('div');
+    nameLine.className = 'name-line';
+    if (isHomeBlock) {
+      const homeBadge = document.createElement('span');
+      homeBadge.className = 'my-home-tag';
+      homeBadge.textContent = '🏠 Your Block';
+      nameLine.appendChild(homeBadge);
+    }
+    if (bs) {
+      const dTag = document.createElement('span');
+      dTag.className = `dorm-tag ${bs}`;
+      dTag.textContent = bs === 'f' ? '🌸 Female Dorm' : '🛡️ Male Dorm';
+      nameLine.appendChild(dTag);
+    }
+    const badge = document.createElement('span');
+    badge.className = `badge ${badgeState}`;
+    badge.textContent = analysis.badgeText;
+    if (r.updatedAt) {
+      const age = document.createElement('small');
+      age.className = 'report-age';
+      age.textContent = `Updated ${ago(r.updatedAt)}`;
+      badge.appendChild(age);
+    }
+    top.append(nameLine, badge);
+    card.appendChild(top);
+
+    const when = document.createElement('div');
+    when.className = 'when';
+    when.textContent = !r.updatedAt
+      ? 'No reports yet'
+      : `Latest report ${ago(r.updatedAt)} · ${analysis.totalCount} ${analysis.totalCount === 1 ? 'report' : 'reports'}`;
+    card.appendChild(when);
+
+    if (r.updatedAt && analysis.totalCount > 0) {
+      const cons = document.createElement('div');
+      cons.className = 'consensus';
+      const cTop = document.createElement('div');
+      cTop.className = 'cons-top';
+      const cPct = document.createElement('span');
+      cPct.className = 'cons-pct';
+      cPct.textContent = `${analysis.yesPct}% Water · ${analysis.noPct}% Dry`;
+      const cCnt = document.createElement('span');
+      cCnt.className = 'cons-counts';
+      cCnt.textContent = `${analysis.yesCount} Yes / ${analysis.noCount} No`;
+      cTop.append(cPct, cCnt);
+      const bar = document.createElement('div');
+      bar.className = 'cons-bar';
+      const fill = document.createElement('div');
+      fill.className = 'cons-fill';
+      fill.style.width = `${analysis.yesPct}%`;
+      bar.appendChild(fill);
+      cons.append(cTop, bar);
+      if (analysis.note) {
+        const cNote = document.createElement('p');
+        cNote.className = 'cons-note' + (analysis.noteKind ? ` ${analysis.noteKind}` : '');
+        cNote.textContent = analysis.note;
+        cons.appendChild(cNote);
+      }
+      card.appendChild(cons);
+    }
+
+    if (analysis.runs.length > 1) {
+      const hist = document.createElement('div');
+      hist.className = 'hist';
+      hist.style.display = 'block';
+      hist.textContent = 'Earlier: ' + analysis.runs.slice(1).map(x => `${statusLabel(x.s)} ${ago(x.at)}`).join(' · ');
+      card.appendChild(hist);
+    }
+
+    const tipRow = document.createElement('div');
+    tipRow.className = 'tiprow';
+    tipRow.style.display = 'flex';
+    const tip = document.createElement('div');
+    tip.className = 'tip';
+    tip.textContent = otherDorm
+      ? `View only · ${bs === 'f' ? 'Female dorm building' : 'Male dorm building'}`
+      : 'Just checked this block?';
+    tipRow.appendChild(tip);
+
+    if (!otherDorm && r.updatedAt && (analysis.verdict === 'water' || analysis.verdict === 'none')) {
+      const cf = document.createElement('button');
+      cf.type = 'button';
+      cf.className = 'confirm';
+      cf.textContent = '👍 Confirm';
+      cf.addEventListener('click', () => { closeBlockDetailModal(); requestReport(r, analysis.verdict, true); });
+      tipRow.appendChild(cf);
+    }
+
+    const btns = document.createElement('div');
+    btns.className = 'btns';
+    const yesBtn = document.createElement('button');
+    yesBtn.type = 'button';
+    yesBtn.className = 'yes';
+    yesBtn.textContent = 'Shower available';
+    const noBtn = document.createElement('button');
+    noBtn.type = 'button';
+    noBtn.className = 'no';
+    noBtn.textContent = 'No shower';
+    if (otherDorm) {
+      yesBtn.disabled = true;
+      noBtn.disabled = true;
+    }
+    yesBtn.addEventListener('click', () => { closeBlockDetailModal(); requestReport(r, 'water', false); });
+    noBtn.addEventListener('click', () => { closeBlockDetailModal(); requestReport(r, 'none', false); });
+    btns.append(yesBtn, noBtn);
+
+    card.append(tipRow, btns);
+    blockDetailBody.appendChild(card);
+    blockDetailOverlay.className = 'overlay center open';
+  }
+
+  function updateSideLine() {
+    el.sideLine.textContent = '';
+    const span = document.createElement('span');
+    if (state.mySide) {
+      const homePart = state.myHomeBlock ? ` (${blockNameById(state.myHomeBlock)})` : '';
+      span.textContent = `Your dorms: ${sideRange(state.mySide)}${homePart}`;
+      const switchBtn = document.createElement('button');
+      switchBtn.type = 'button';
+      switchBtn.className = 'linkbtn subtle';
+      switchBtn.textContent = 'Change section';
+      switchBtn.addEventListener('click', () => openSwitchModal());
+      const blockBtn = document.createElement('button');
+      blockBtn.type = 'button';
+      blockBtn.className = 'linkbtn subtle';
+      blockBtn.textContent = 'Change block';
+      blockBtn.addEventListener('click', () => openChangeBlockModal());
+      el.sideLine.append(span, document.createTextNode(' · '), switchBtn, document.createTextNode(' · '), blockBtn);
+    } else {
+      span.textContent = 'Select 🌸 Female (1–8) or 🛡️ Male (9–30) to report';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'linkbtn';
+      btn.textContent = 'Select';
+      btn.addEventListener('click', () => openSideModal());
+      el.sideLine.append(span, document.createTextNode(' · '), btn);
+    }
+  }
+
+  /* ---------- Rendering ---------- */
+  function render() {
+    renderDailyCard();
+    el.list.textContent = '';
+    if (!state.loaded && !state.rows.length && !state.syncing) {
+      const p = document.createElement('p');
+      p.className = 'msg';
+      p.textContent = 'Loading…';
+      el.list.appendChild(p);
+      return;
+    }
+
+    updateSummaryAndSpotlight();
+
+    const qv = el.search.value.trim().toLowerCase();
+    const shown = allRows().filter(r => {
+      const nm = r.name.toLowerCase();
+      if (state.group !== 'all') {
+        const m = /^block (\d+)$/.exec(nm);
+        if (!m) return false;
+        const bn = Number(m[1]);
+        if (state.group === 'f' ? bn > 8 : bn < 9) return false;
+      }
+      const analysis = analyzeBlock(r);
+      if (state.onlyWater && analysis.verdict !== 'water') return false;
+      if (!qv) return true;
+      if (/^\d+$/.test(qv)) return nm.split(' ').includes(qv);
+      return nm.includes(qv);
+    });
+
+    // Always put the user's selected home block first in the list
+    if (state.myHomeBlock) {
+      shown.sort((a, b) => {
+        if (a.id === state.myHomeBlock) return -1;
+        if (b.id === state.myHomeBlock) return 1;
+        return 0;
+      });
+    }
+
+    if (!shown.length) {
+      const nf = document.createElement('p');
+      nf.className = 'msg';
+      nf.textContent = state.onlyWater ? 'No block matches. Try turning off Has water.' : 'No block matches that search.';
+      el.list.appendChild(nf);
+      return;
+    }
+
+    shown.forEach((r, idx) => {
+      const analysis = analyzeBlock(r);
+      const badgeState = analysis.verdict;
+      const bs = sideOf(r.id);
+      const otherDorm = Boolean(bs) && Boolean(state.mySide) && state.mySide !== bs;
+      const isHomeBlock = state.myHomeBlock === r.id;
+      const isStale = Boolean(r.updatedAt) && (Date.now() - r.updatedAt > STALE_WINDOW_MS);
+
+      const card = document.createElement('div');
+      card.id = `card-${r.id}`;
+      const dormClass = bs === 'f' ? ' dorm-f' : bs === 'm' ? ' dorm-m' : '';
+      const stateClass = badgeState === 'water'
+        ? ' state-water'
+        : badgeState === 'none'
+          ? ' state-none'
+          : badgeState === 'contested'
+            ? ' state-contested'
+            : '';
+      card.className = 'card' + dormClass + stateClass + (state.animate ? ' in' : '') + (isStale ? ' stale' : '');
+      if (state.animate) card.style.animationDelay = `${Math.min(idx, 8) * 20}ms`;
+
+      const top = document.createElement('div');
+      top.className = 'row';
+
+      const titleStack = document.createElement('div');
+      titleStack.className = 'title-stack';
+
+      const nameLine = document.createElement('div');
+      nameLine.className = 'name-line';
+      const nm = document.createElement('div');
+      nm.className = 'name';
+      nm.textContent = r.name;
+      nameLine.appendChild(nm);
+
+      if (isHomeBlock) {
+        const homeBadge = document.createElement('span');
+        homeBadge.className = 'my-home-tag';
+        homeBadge.textContent = '🏠 Your Block';
+        nameLine.appendChild(homeBadge);
+      }
+
+      if (bs) {
+        const dTag = document.createElement('span');
+        dTag.className = `dorm-tag ${bs}`;
+        dTag.textContent = bs === 'f' ? '🌸 Female Dorm' : '🛡️ Male Dorm';
+        nameLine.appendChild(dTag);
+      }
+
+      if (state.syncing) {
+        const syncTag = document.createElement('span');
+        syncTag.className = 'sync-pill';
+        syncTag.textContent = '⏳ Updating…';
+        nameLine.appendChild(syncTag);
+      }
+      titleStack.appendChild(nameLine);
+
+      const badge = document.createElement('span');
+      badge.className = `badge ${badgeState}`;
+      badge.textContent = analysis.badgeText;
+
+      if (r.updatedAt) {
+        const age = document.createElement('small');
+        age.className = 'report-age';
+        age.textContent = `Updated ${ago(r.updatedAt)}`;
+        badge.appendChild(age);
+      }
+
+      top.append(titleStack, badge);
+      card.appendChild(top);
+
+      const when = document.createElement('div');
+      when.className = 'when';
+      if (!r.updatedAt) {
+        when.textContent = 'No reports yet';
+      } else {
+        when.textContent = `Latest report ${ago(r.updatedAt)} · ${analysis.totalCount} ${analysis.totalCount === 1 ? 'report' : 'reports'}`;
+      }
+      card.appendChild(when);
+
+      if (r.updatedAt && analysis.totalCount > 0) {
+        const cons = document.createElement('div');
+        cons.className = 'consensus';
+
+        const cTop = document.createElement('div');
+        cTop.className = 'cons-top';
+        const cPct = document.createElement('span');
+        cPct.className = 'cons-pct';
+        cPct.textContent = `${analysis.yesPct}% Water · ${analysis.noPct}% Dry`;
+        const cCnt = document.createElement('span');
+        cCnt.className = 'cons-counts';
+        cCnt.textContent = `${analysis.yesCount} Yes / ${analysis.noCount} No`;
+        cTop.append(cPct, cCnt);
+
+        const bar = document.createElement('div');
+        bar.className = 'cons-bar';
+        const fill = document.createElement('div');
+        fill.className = 'cons-fill';
+        fill.style.width = `${analysis.yesPct}%`;
+        bar.appendChild(fill);
+
+        cons.append(cTop, bar);
+
+        if (analysis.note) {
+          const cNote = document.createElement('p');
+          cNote.className = 'cons-note' + (analysis.noteKind ? ` ${analysis.noteKind}` : '');
+          cNote.textContent = analysis.note;
+          cons.appendChild(cNote);
+        }
+
+        card.appendChild(cons);
+      }
+
+      if (analysis.runs.length > 1) {
+        const hist = document.createElement('div');
+        hist.className = 'hist';
+        hist.textContent = 'Earlier: ' + analysis.runs.slice(1).map(x => `${statusLabel(x.s)} ${ago(x.at)}`).join(' · ');
+        card.appendChild(hist);
+      }
+
+      const tipRow = document.createElement('div');
+      tipRow.className = 'tiprow';
+      const tip = document.createElement('div');
+      tip.className = 'tip';
+      tip.textContent = otherDorm
+        ? `View only · ${bs === 'f' ? 'Female dorm building' : 'Male dorm building'}`
+        : 'Just checked this block?';
+      tipRow.appendChild(tip);
+
+      if (!otherDorm && r.updatedAt && (analysis.verdict === 'water' || analysis.verdict === 'none')) {
+        const cf = document.createElement('button');
+        cf.type = 'button';
+        cf.className = 'confirm';
+        cf.textContent = '👍 Confirm';
+        cf.addEventListener('click', () => requestReport(r, analysis.verdict, true));
+        tipRow.appendChild(cf);
+      }
+
+      const btns = document.createElement('div');
+      btns.className = 'btns';
+      const yesBtn = document.createElement('button');
+      yesBtn.type = 'button';
+      yesBtn.className = 'yes';
+      yesBtn.textContent = 'Shower available';
+      const noBtn = document.createElement('button');
+      noBtn.type = 'button';
+      noBtn.className = 'no';
+      noBtn.textContent = 'No shower';
+
+      if (otherDorm) {
+        yesBtn.disabled = true;
+        noBtn.disabled = true;
+      }
+
+      yesBtn.addEventListener('click', () => requestReport(r, 'water', false));
+      noBtn.addEventListener('click', () => requestReport(r, 'none', false));
+      btns.append(yesBtn, noBtn);
+      card.append(tipRow, btns);
+
+      el.list.appendChild(card);
+    });
+  }
+
+  function upsertRow(doc) {
+    state.rows = state.rows.filter(x => x.id !== doc.id);
+    state.rows.push(doc);
+  }
+
+  /* ---------- Cooldown, Confirmation & Undo ---------- */
+  function cooldownMessage(id) {
+    // If this is the user's home block and they already answered today, point them to their daily check-in rules
+    const checkin = getDailyCheckin();
+    if (checkin && checkin.blockId === id) {
+      const rem = DAILY_CHANGE_COOLDOWN_MS - (Date.now() - checkin.at);
+      if (rem > 0) {
+        return `You already reported ${blockNameById(id)} today. You can change your answer in ${formatDurationShort(rem)}.`;
+      }
+      return '';
+    }
+
+    try {
+      const raw = getStore(`aastu-mine-${id}`);
+      if (!raw) return '';
+      const parsed = JSON.parse(raw);
+      const remaining = OTHER_BLOCK_COOLDOWN_MS - (Date.now() - parsed.at);
+      if (remaining > 0) {
+        return `You already voted on ${blockNameById(id)} recently. Next vote opens in ${formatDurationShort(remaining)}.`;
+      }
+    } catch {}
+    return '';
+  }
+
+  function markReported(id, status) {
+    setStore(`aastu-mine-${id}`, JSON.stringify({ s: status, at: Date.now() }));
+  }
+
+  function requestReport(r, status, isConfirm) {
+    const bs = sideOf(r.id);
+    if (bs) {
+      if (!state.mySide) {
+        openSideModal(() => requestReport(r, status, isConfirm));
+        return;
+      }
+      if (state.mySide !== bs) {
+        toast(`${r.name} is a ${bs === 'f' ? 'female' : 'male'} dorm building. You can only report blocks in your section.`);
+        return;
+      }
+    }
+
+    const cd = cooldownMessage(r.id);
+    if (cd) { toast(cd); return; }
+
+    // If reporting on their home block, route directly through the daily check-in flow
+    if (state.myHomeBlock === r.id) {
+      const checkin = getDailyCheckin();
+      commitDailyCheckin(r, status, Boolean(checkin));
+      return;
+    }
+
+    state.pendingReport = { r, status, isConfirm };
+    const statusText = status === 'water' ? 'Shower available' : 'No shower';
+    el.preReportText.textContent =
+      `Report "${statusText}" for ${r.name}? (8s to undo.)`;
+    el.preReportOverlay.className = 'overlay center open';
+  }
+
+  function commitReport(r, status, isConfirm) {
+    const previous = {
+      id: r.id,
+      name: r.name,
+      status: r.status || '',
+      updatedAt: r.updatedAt || 0,
+      history: getHistory(r).slice()
+    };
+    const now = Date.now();
+    const nextHistory = getHistory(r).slice(-(MAX_HISTORY - 1));
+    nextHistory.push({ s: status, at: now });
+    const doc = { id: r.id, name: r.name, status, updatedAt: now, history: nextHistory };
+
+    db.putBuilding(doc, ok => {
+      if (!ok) {
+        toast('Could not save your report.');
+        return;
+      }
+      markReported(r.id, status);
+      upsertRow(doc);
+      render();
+      showUndo(previous, doc, null, isConfirm);
+      toast(isConfirm ? 'Thanks for confirming!' : `${r.name} updated.`);
+    });
+  }
+
+  function showUndo(previous, current, prevDailyCheckin = null, isConfirm = false) {
+    state.undoState = { previous, current, prevDailyCheckin, hadDailyCheckin: state.myHomeBlock === current.id && !isConfirm };
+    const expires = Date.now() + UNDO_WINDOW_MS;
+    el.undoBar.className = 'undo-bar show';
+    clearTimeout(state.undoTimer);
+
+    function tick() {
+      if (!state.undoState) return;
+      const left = Math.max(0, Math.ceil((expires - Date.now()) / 1000));
+      el.undoText.textContent = `Saved ${current.name} · ${left}s left to undo`;
+      if (left <= 0) {
+        state.undoState = null;
+        el.undoBar.className = 'undo-bar';
+        return;
+      }
+      state.undoTimer = setTimeout(tick, 1000);
+    }
+    tick();
+  }
+
+  document.getElementById('undoButton').addEventListener('click', () => {
+    if (!state.undoState) return;
+    const { previous, current, prevDailyCheckin, hadDailyCheckin } = state.undoState;
+    db.putBuilding(previous, ok => {
+      if (!ok) {
+        toast('Could not undo.');
+        return;
+      }
+      delStore(`aastu-mine-${current.id}`);
+      if (hadDailyCheckin) {
+        if (prevDailyCheckin) {
+          setStore('aastu-daily-checkin', JSON.stringify(prevDailyCheckin));
+        } else {
+          delStore('aastu-daily-checkin');
+        }
+      }
+      upsertRow(previous);
+      state.undoState = null;
+      clearTimeout(state.undoTimer);
+      el.undoBar.className = 'undo-bar';
+      render();
+      toast('Report undone.');
+    });
+  });
+
+  function closePreReport() {
+    state.pendingReport = null;
+    el.preReportOverlay.className = 'overlay center';
+  }
+
+  document.getElementById('preReportGo').addEventListener('click', () => {
+    const p = state.pendingReport;
+    closePreReport();
+    if (p) commitReport(p.r, p.status, p.isConfirm);
+  });
+  document.getElementById('preReportCancel').addEventListener('click', closePreReport);
+  el.preReportOverlay.addEventListener('click', e => { if (e.target === el.preReportOverlay) closePreReport(); });
+
+  /* ---------- Add Building ---------- */
+  const addToggle = document.getElementById('addToggle');
+  const addWrap = document.getElementById('addWrap');
+  addToggle.addEventListener('click', () => {
+    const willOpen = addWrap.hidden;
+    addWrap.hidden = !willOpen;
+    addToggle.setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) document.getElementById('newName').focus();
+  });
+
+  document.getElementById('add').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const input = document.getElementById('newName');
+    const name = input.value.trim().replace(/\s+/g, ' ');
+    const id = slug(name);
+    if (!id) { sayStatus('Enter a building name.', true); return; }
+    if (allRows().some(r => r.id === id)) {
+      sayStatus('That building is already listed.', true);
+      return;
+    }
+    const doc = { id, name, status: '', updatedAt: 0, history: [] };
+    db.putBuilding(doc, ok => {
+      if (ok) {
+        upsertRow(doc);
+        input.value = '';
+        sayStatus('Building added. You can now report for it.');
+        render();
+      } else {
+        sayStatus('Could not add the building.', true);
+      }
+    });
+  });
+
+  /* ---------- Filters & Carousel ---------- */
+  function syncChips() {
+    for (const c of el.chips) {
+      c.className = 'chip' + (c.dataset.g === state.group ? ' on' : '');
+    }
+  }
+
+  function animatedRender() {
+    el.list.style.minHeight = `${el.list.offsetHeight}px`;
+    state.animate = true;
+    render();
+    state.animate = false;
+    setTimeout(() => { el.list.style.minHeight = ''; }, 280);
+  }
+
+  el.search.addEventListener('input', render);
+  for (const c of el.chips) {
+    c.addEventListener('click', () => {
+      state.group = c.dataset.g;
+      setStore('aastu-group', state.group);
+      syncChips();
+      animatedRender();
+    });
+  }
+  syncChips();
+
+  el.availBtn.addEventListener('click', () => {
+    state.onlyWater = !state.onlyWater;
+    el.availBtn.className = 'chip' + (state.onlyWater ? ' on' : '');
+    el.availBtn.setAttribute('aria-pressed', String(state.onlyWater));
+    animatedRender();
+  });
+
+  let curSlide = 0;
+  let slideTimer = null;
+  function goSlide(n) {
+    curSlide = (n + el.dots.length) % el.dots.length;
+    el.track.style.transform = `translateX(-${curSlide * 100}%)`;
+    el.dots.forEach((d, i) => {
+      d.className = i === curSlide ? 'on' : '';
+      if (i === curSlide) d.setAttribute('aria-current', 'true');
+      else d.removeAttribute('aria-current');
+    });
+  }
+  function startSlides() {
+    clearInterval(slideTimer);
+    slideTimer = setInterval(() => goSlide(curSlide + 1), 9000);
+  }
+  el.dots.forEach((d, i) => d.addEventListener('click', () => { goSlide(i); startSlides(); }));
+  startSlides();
+
+  const hero = document.querySelector('.hero');
+  if (getStore('aastu-visited') === '1') hero.classList.add('compact');
+  setStore('aastu-visited', '1');
+
+  let dragX0 = 0, dragDx = 0, dragging = false;
+  hero.addEventListener('pointerdown', e => {
+    if (e.target.closest('.dots')) return;
+    dragging = true;
+    dragX0 = e.clientX;
+    dragDx = 0;
+    el.track.style.transition = 'none';
+    clearInterval(slideTimer);
+    try { hero.setPointerCapture(e.pointerId); } catch {}
+  });
+  hero.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    dragDx = e.clientX - dragX0;
+    el.track.style.transform = `translateX(calc(-${curSlide * 100}% + ${dragDx}px))`;
+  });
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false;
+    el.track.style.transition = '';
+    const w = hero.offsetWidth || 300;
+    if (dragDx < -w * 0.15) goSlide(curSlide + 1);
+    else if (dragDx > w * 0.15) goSlide(curSlide - 1);
+    else goSlide(curSlide);
+    startSlides();
+  }
+  hero.addEventListener('pointerup', endDrag);
+  hero.addEventListener('pointercancel', endDrag);
+
+  /* ---------- Dorm Side Selection & High-Friction Switch ---------- */
+  function populateHomeBlockSelect() {
+    el.homeBlockSelect.innerHTML = '<option value="">Choose later</option>';
+    const fGroup = document.createElement('optgroup');
+    fGroup.label = '🌸 Female Dorms (Blocks 1–8)';
+    const mGroup = document.createElement('optgroup');
+    mGroup.label = '🛡️ Male Dorms (Blocks 9–30)';
+
+    for (const r of allRows()) {
+      const bs = sideOf(r.id);
+      if (!bs) continue;
+      const opt = document.createElement('option');
+      opt.value = r.id;
+      opt.textContent = r.name;
+      if (bs === 'f') fGroup.appendChild(opt);
+      else mGroup.appendChild(opt);
+    }
+    el.homeBlockSelect.append(fGroup, mGroup);
+  }
+
+  el.homeBlockSelect.addEventListener('change', () => {
+    const val = el.homeBlockSelect.value;
+    const bs = sideOf(val);
+    if (bs) {
+      chooseSide(bs, val);
+    }
+  });
+
+  function openSideModal(after = null) {
+    if (state.mySide) return;
+    populateHomeBlockSelect();
+    state.pendingSideAction = after;
+    el.sideOverlay.className = 'overlay center open';
+  }
+  function closeSideModal() {
+    el.sideOverlay.className = 'overlay center';
+  }
+  function applySide(side, recordSwitchTimestamp = false, homeBlockId = null) {
+    state.mySide = side;
+    setStore('aastu-side', side);
+    if (homeBlockId && sideOf(homeBlockId) === side) {
+      state.myHomeBlock = homeBlockId;
+      setStore('aastu-home-block', homeBlockId);
+    } else if (state.myHomeBlock && sideOf(state.myHomeBlock) !== side) {
+      state.myHomeBlock = null;
+      delStore('aastu-home-block');
+      delStore('aastu-daily-checkin');
+    }
+    if (recordSwitchTimestamp) {
+      setStore('aastu-side-switched-at', String(Date.now()));
+    }
+    state.group = side;
+    setStore('aastu-group', side);
+    syncChips();
+    updateSideLine();
+    render();
+  }
+
+  function chooseSide(side, explicitBlockId = null) {
+    if (state.mySide) return;
+    const chosenBlock = explicitBlockId || el.homeBlockSelect.value || null;
+    applySide(side, false, chosenBlock);
+    closeSideModal();
+    const next = state.pendingSideAction;
+    state.pendingSideAction = null;
+    if (typeof next === 'function') next();
+  }
+
+  document.getElementById('sideF').addEventListener('click', () => chooseSide('f'));
+  document.getElementById('sideM').addEventListener('click', () => chooseSide('m'));
+  document.getElementById('sideLook').addEventListener('click', () => {
+    state.pendingSideAction = null;
+    closeSideModal();
+  });
+  el.sideOverlay.addEventListener('click', e => { if (e.target === el.sideOverlay) closeSideModal(); });
+
+  function getSwitchCooldownHoursLeft() {
+    const raw = Number(getStore('aastu-side-switched-at') || 0);
+    if (!raw) return 0;
+    const rem = SIDE_SWITCH_COOLDOWN_MS - (Date.now() - raw);
+    return rem > 0 ? Math.ceil(rem / (60 * 60 * 1000)) : 0;
+  }
+
+  function openSwitchModal() {
+    if (!state.mySide) {
+      openSideModal();
+      return;
+    }
+    const targetSide = state.mySide === 'f' ? 'm' : 'f';
+    const targetName = targetSide === 'f' ? 'FEMALE' : 'MALE';
+    const phrase = `SWITCH TO ${targetName}`;
+    const hoursLeft = getSwitchCooldownHoursLeft();
+
+    el.switchSideDesc.textContent =
+      `You are currently set to ${sideRange(state.mySide)}. Only switch if you picked the wrong dorm section by mistake.`;
+    el.switchPhrase.textContent = phrase;
+    el.switchInput.value = '';
+    el.switchErr.textContent = '';
+
+    if (hoursLeft > 0) {
+      el.switchInput.disabled = true;
+      el.switchConfirm.disabled = true;
+      el.switchErr.textContent = `You already switched sections recently. You can switch again in ${hoursLeft} ${hoursLeft === 1 ? 'hour' : 'hours'}.`;
+    } else {
+      el.switchInput.disabled = false;
+      el.switchConfirm.disabled = true;
+    }
+
+    el.switchSideOverlay.dataset.targetSide = targetSide;
+    el.switchSideOverlay.dataset.phrase = phrase;
+    el.switchSideOverlay.className = 'overlay center open';
+    if (!hoursLeft) el.switchInput.focus();
+  }
+
+  function closeSwitchModal() {
+    el.switchSideOverlay.className = 'overlay center';
+  }
+
+  el.switchInput.addEventListener('input', () => {
+    const expected = el.switchSideOverlay.dataset.phrase || '';
+    const typed = el.switchInput.value.trim().toUpperCase();
+    el.switchConfirm.disabled = typed !== expected;
+  });
+
+  el.switchConfirm.addEventListener('click', () => {
+    const expected = el.switchSideOverlay.dataset.phrase || '';
+    const typed = el.switchInput.value.trim().toUpperCase();
+    if (typed !== expected) return;
+    if (getSwitchCooldownHoursLeft() > 0) return;
+
+    const targetSide = el.switchSideOverlay.dataset.targetSide;
+    if (targetSide === 'f' || targetSide === 'm') {
+      applySide(targetSide, true, null);
+      closeSwitchModal();
+      toast(`Switched to ${sideRange(targetSide)}. Locked for 24 hours.`);
+    }
+  });
+
+  document.getElementById('switchCancel').addEventListener('click', closeSwitchModal);
+  el.switchSideOverlay.addEventListener('click', e => { if (e.target === el.switchSideOverlay) closeSwitchModal(); });
+
+  /* ---------- Change Specific Home Block ---------- */
+  const changeBlockOverlay = document.getElementById('changeBlockOverlay');
+  const changeBlockSelect = document.getElementById('changeBlockSelect');
+
+  function openChangeBlockModal() {
+    if (!state.mySide) { openSideModal(); return; }
+    changeBlockSelect.innerHTML = '';
+    for (const r of allRows()) {
+      if (sideOf(r.id) !== state.mySide) continue;
+      const opt = document.createElement('option');
+      opt.value = r.id;
+      opt.textContent = r.name;
+      changeBlockSelect.appendChild(opt);
+    }
+    if (state.myHomeBlock && sideOf(state.myHomeBlock) === state.mySide) {
+      changeBlockSelect.value = state.myHomeBlock;
+    }
+    changeBlockOverlay.className = 'overlay center open';
+  }
+
+  function closeChangeBlockModal() {
+    changeBlockOverlay.className = 'overlay center';
+  }
+
+  document.getElementById('changeBlockCancel').addEventListener('click', closeChangeBlockModal);
+  changeBlockOverlay.addEventListener('click', e => { if (e.target === changeBlockOverlay) closeChangeBlockModal(); });
+  document.getElementById('changeBlockSave').addEventListener('click', () => {
+    const nextId = changeBlockSelect.value;
+    if (!nextId) return;
+    state.myHomeBlock = nextId;
+    setStore('aastu-home-block', nextId);
+    delStore('aastu-daily-checkin');
+    closeChangeBlockModal();
+    updateSideLine();
+    render();
+    toast(`Home block set to ${blockNameById(nextId)}.`);
+  });
+
+  /* ---------- Home Block Picker ---------- */
+  function populateBlockPicker() {
+    el.blockPicker.innerHTML = '<option value="">Choose your block</option>';
+    const eligible = allRows().filter(r => {
+      const bs = sideOf(r.id);
+      return !bs || bs === state.mySide;
+    });
+    for (const r of eligible) {
+      const opt = document.createElement('option');
+      opt.value = r.id;
+      opt.textContent = r.name;
+      el.blockPicker.appendChild(opt);
+    }
+    if (state.myHomeBlock && eligible.some(r => r.id === state.myHomeBlock)) {
+      el.blockPicker.value = state.myHomeBlock;
+    }
+  }
+
+  function openBlockPicker() {
+    populateBlockPicker();
+    el.blockPickerErr.textContent = '';
+    const answerText = state.quickStatus === 'water' ? 'Yes, there is water' : 'No water';
+    el.blockPickerDesc.textContent = `Reporting "${answerText}". Pick your dorm block — we’ll remember it for future check-ins.`;
+    el.blockPickerSubmit.textContent = `Confirm (${state.quickStatus === 'water' ? 'Yes' : 'No'})`;
+    el.blockPickerOverlay.className = 'overlay center open';
+  }
+  function closeBlockPicker() {
+    el.blockPickerOverlay.className = 'overlay center';
+  }
+
+  document.getElementById('blockPickerCancel').addEventListener('click', closeBlockPicker);
+  el.blockPickerOverlay.addEventListener('click', e => { if (e.target === el.blockPickerOverlay) closeBlockPicker(); });
+
+  document.getElementById('blockPickerForm').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const id = el.blockPicker.value;
+    if (!id) {
+      el.blockPickerErr.textContent = 'Please select your block.';
+      return;
+    }
+    const bs = sideOf(id);
+    if (bs && bs !== state.mySide) {
+      el.blockPickerErr.textContent = 'Select a block in your dorm section.';
+      return;
+    }
+    const target = allRows().find(r => r.id === id);
+    if (!target) {
+      el.blockPickerErr.textContent = 'That block is not available.';
+      return;
+    }
+    closeBlockPicker();
+    commitDailyCheckin(target, state.quickStatus, false);
+  });
+
+  /* ---------- Feedback Sheet & Keyboard Escape ---------- */
+  function openFbSheet() {
+    el.fbOverlay.className = 'overlay open';
+    el.fbMsg.textContent = '';
+    el.fbText.focus();
+  }
+  function closeFbSheet() {
+    el.fbOverlay.className = 'overlay';
+  }
+
+  document.getElementById('fbOpen').addEventListener('click', openFbSheet);
+  document.getElementById('fbClose').addEventListener('click', closeFbSheet);
+  el.fbOverlay.addEventListener('click', e => { if (e.target === el.fbOverlay) closeFbSheet(); });
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (blockDetailOverlay && blockDetailOverlay.classList.contains('open')) closeBlockDetailModal();
+    else if (el.dailyPromptOverlay.classList.contains('open')) dismissDailyPrompt();
+    else if (el.preReportOverlay.classList.contains('open')) closePreReport();
+    else if (el.switchSideOverlay.classList.contains('open')) closeSwitchModal();
+    else if (changeBlockOverlay.classList.contains('open')) closeChangeBlockModal();
+    else if (el.blockPickerOverlay.classList.contains('open')) closeBlockPicker();
+    else if (el.sideOverlay.classList.contains('open')) closeSideModal();
+    else if (el.fbOverlay.classList.contains('open')) closeFbSheet();
+  });
+
+  document.getElementById('fbSend').addEventListener('click', () => {
+    const text = el.fbText.value.trim();
+    if (!text) {
+      el.fbMsg.textContent = 'Please write something first.';
+      return;
+    }
+    db.addFeedback({ text, at: Date.now() }, (ok, mode) => {
+      if (ok) {
+        el.fbText.value = '';
+        el.fbMsg.textContent = mode === 'cloud'
+          ? 'Thank you! Your feedback was sent.'
+          : 'Saved on this device (check Firebase Rules for /feedback if cloud sync is needed).';
+      } else {
+        el.fbMsg.textContent = `Could not save feedback${mode ? ` (${mode})` : ''}. Please try again.`;
+      }
+    });
+  });
+
+  /* ---------- Bootstrap ---------- */
+  updateSideLine();
+  render();
+  setInterval(() => {
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
+    render();
+  }, 60000);
+
+  function syncFromCloud() {
+    if (!hasFirebaseConfig() || document.hidden) return;
+    db.getAllBuildings(items => {
+      state.rows = items.map(x => normBuilding(x, x.id));
+      render();
+      updateFooterStatus();
+    });
+  }
+
+  function updateFooterStatus() {
+    if (hasFirebaseConfig()) {
+      if (state.syncError) {
+        el.foot.textContent = `Firebase sync issue (${state.syncError}) — showing cached data.`;
+      } else {
+        el.foot.textContent = 'Live shared reports via Firebase · Auto-refreshes every 45s · Shows last known status.';
+      }
+    } else if (db.isMemoryOnly()) {
+      el.foot.textContent = 'Local storage is unavailable in this browser. Changes last until you close the page.';
+    } else {
+      el.foot.textContent = 'Local device mode (add Firebase databaseURL in index.html for live sync).';
+    }
+  }
+
+  function wasDailyPromptHandledToday() {
+    const today = localDayKey();
+    if (getStore('aastu-daily-prompt-seen') === today) return true;
+    const checkin = getDailyCheckin();
+    return Boolean(checkin && checkin.day === today);
+  }
+
+  function markDailyPromptSeenToday() {
+    setStore('aastu-daily-prompt-seen', localDayKey());
+  }
+
+  function openDailyPromptIfNeeded() {
+    if (wasDailyPromptHandledToday()) return;
+    const homeLabel = state.myHomeBlock ? blockNameById(state.myHomeBlock) : 'your block';
+    el.dailyPromptTitle.textContent = `Is there shower water in ${homeLabel} today?`;
+    el.dailyPromptDesc.textContent = state.myHomeBlock
+      ? `Optional quick report if you just checked ${homeLabel} — or close to browse.`
+      : 'Optional quick report if you just checked a shower — or close to browse.';
+    el.dailyPromptOverlay.className = 'overlay center open';
+  }
+
+  function dismissDailyPrompt() {
+    markDailyPromptSeenToday();
+    el.dailyPromptOverlay.className = 'overlay center';
+  }
+
+  document.getElementById('dailyPromptYes').addEventListener('click', () => {
+    markDailyPromptSeenToday();
+    el.dailyPromptOverlay.className = 'overlay center';
+    handleDailyAnswer('water');
+  });
+
+  document.getElementById('dailyPromptNo').addEventListener('click', () => {
+    markDailyPromptSeenToday();
+    el.dailyPromptOverlay.className = 'overlay center';
+    handleDailyAnswer('none');
+  });
+
+  document.getElementById('dailyPromptDismiss').addEventListener('click', dismissDailyPrompt);
+  el.dailyPromptOverlay.addEventListener('click', e => {
+    if (e.target === el.dailyPromptOverlay) dismissDailyPrompt();
+  });
+
+  state.loaded = true;
+  state.syncing = hasFirebaseConfig();
+  render();
+  updateFooterStatus();
+
+  db.open(() => {
+    db.getAllBuildings(items => {
+      state.rows = items.map(x => normBuilding(x, x.id));
+      state.loaded = true;
+      state.syncing = false;
+      render();
+      updateFooterStatus();
+      openDailyPromptIfNeeded();
+      if (hasFirebaseConfig()) {
+        setInterval(syncFromCloud, FIREBASE.pollIntervalMs);
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) syncFromCloud();
+        });
+      }
+    });
+  });
+})();
+</script>
+
+<script>
+(() => {
+  'use strict';
+
+  // Register Service Worker (required for installability & offline shell)
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    });
+  }
+
+  const installBanner = document.getElementById('pwaInstallBanner');
+  const installBtn = document.getElementById('pwaInstallBtn');
+  const iosOverlay = document.getElementById('iosInstallOverlay');
+  const iosClose = document.getElementById('iosInstallClose');
+  let deferredPrompt = null;
+
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isSafari = /safari/i.test(navigator.userAgent) && !/crios|fxios|edgios|opios/i.test(navigator.userAgent);
+
+  function showInstallBanner() {
+    if (!isStandalone && installBanner) installBanner.hidden = false;
+  }
+  function hideInstallBanner() {
+    if (installBanner) installBanner.hidden = true;
+  }
+
+  // Android / Desktop Chrome / Edge native install prompt
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    showInstallBanner();
+  });
+
+  // iOS Safari fallback: show banner that opens the 3-step Add to Home Screen guide
+  if (isIos && isSafari && !isStandalone) {
+    showInstallBanner();
+  }
+
+  if (installBtn) {
+    installBtn.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        try { await deferredPrompt.userChoice; } catch {}
+        deferredPrompt = null;
+        hideInstallBanner();
+      } else if (isIos) {
+        if (iosOverlay) iosOverlay.className = 'overlay center open';
+      }
+    });
+  }
+
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    hideInstallBanner();
+  });
+
+  if (iosClose && iosOverlay) {
+    iosClose.addEventListener('click', () => { iosOverlay.className = 'overlay center'; });
+    iosOverlay.addEventListener('click', (e) => {
+      if (e.target === iosOverlay) iosOverlay.className = 'overlay center';
+    });
+  }
+})();
+</script>
+</body>
+</html>
