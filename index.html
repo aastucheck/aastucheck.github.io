@@ -1203,40 +1203,40 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     const ageMs = now - r.updatedAt;
     const isFresh = ageMs <= FRESH_WATER_WINDOW_MS;
     const recent = h.filter(e => e.at >= cutoff);
+ // If no reports in the current 3h window, base stats on the last-known 3h session cluster around r.updatedAt
+ if (!recent.length) {
+   const clusterStart = r.updatedAt - AMBER_BOUNDARY_MS;
+   const cluster = h.filter(e => e.at >= clusterStart && e.at <= r.updatedAt);
+   const session = cluster.length ? cluster : h.slice(-1);
+   const sessYes = session.filter(e => e.s === 'water').length;
+   const sessNo = session.filter(e => e.s === 'none').length;
+   const sessTotal = sessYes + sessNo;
+   const resolvedToWater = r.status === 'water';
+   const yesPct = sessTotal ? Math.round((sessYes / sessTotal) * 100) : (resolvedToWater ? 100 : 0);
+   const noPct = 100 - yesPct;
 
-    // If no reports in the 3h amber window, resolve based on latest/historical consensus while preserving last status even if 1-3d old
-    if (!recent.length) {
-      const totalYes = h.filter(e => e.s === 'water').length;
-      const totalNo = h.filter(e => e.s === 'none').length;
-      const totalAll = totalYes + totalNo;
-      const yesPct = totalAll ? Math.round((totalYes / totalAll) * 100) : (r.status === 'water' ? 100 : 0);
-      const noPct = 100 - yesPct;
+   const verdict = resolvedToWater ? 'water' : 'none';
+   const staleTag = isFresh ? '' : ` · Older (${ago(r.updatedAt)})`;
+   const badgeText = resolvedToWater
+     ? `✅ Water (${yesPct}% Yes)${staleTag}`
+     : `❌ No water (${noPct}% No)${staleTag}`;
+   const note = `Last session (${sessYes} Yes / ${sessNo} No) — verify if checking now.`;
 
-      const resolvedToWater = r.status === 'water';
+   return {
+     verdict,
+     isFreshWater: resolvedToWater && isFresh,
+     badgeText,
+     yesCount: sessYes,
+     noCount: sessNo,
+     totalCount: sessTotal,
+     yesPct,
+     noPct,
+     note,
+     noteKind: isFresh ? (resolvedToWater ? 'solid' : 'dry') : 'suspect',
+     runs: runs.slice(0, 3)
+   };
+ }
 
-      const verdict = resolvedToWater ? 'water' : 'none';
-      const staleTag = isFresh ? '' : ` · Older (${ago(r.updatedAt)})`;
-      const badgeText = resolvedToWater
-        ? `✅ Water (${yesPct}% Yes)${staleTag}`
-        : `❌ No water (${noPct}% No)${staleTag}`;
-      const note = isFresh
-        ? `Resolved after 3h (${totalYes} Yes / ${totalNo} No).`
-        : `Last known status from ${ago(r.updatedAt)} — verify if checking now.`;
-
-      return {
-        verdict,
-        isFreshWater: resolvedToWater && isFresh,
-        badgeText,
-        yesCount: totalYes,
-        noCount: totalNo,
-        totalCount: totalAll,
-        yesPct,
-        noPct,
-        note,
-        noteKind: isFresh ? (resolvedToWater ? 'solid' : 'dry') : 'suspect',
-        runs: runs.slice(0, 3)
-      };
-    }
 
     let yesCount = 0;
     let noCount = 0;
