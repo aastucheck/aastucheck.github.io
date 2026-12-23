@@ -889,7 +889,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   if (savedHome) state.myHomeBlock = savedHome;
 
   /* ---------- Shared Cloud Backend (Firebase Realtime Database REST + Smart Polling) ---------- */
-  const VAPID_PUBLIC_KEY = '';
+  const VAPID_PUBLIC_KEY = 'BPlf_9mQuoI4-gdanw4ln-K-bray_ROYx2blHu_kl9hEpCsUIp4OAQ1qfsk48Zw_x197PRA2_wZ-zL2qj4_z-JM';
 
   function urlBase64ToUint8Array(base64String) {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -935,6 +935,18 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     databaseURL: 'https://aastu-water-check-default-rtdb.europe-west1.firebasedatabase.app',
     pollIntervalMs: 45 * 1000
   };
+
+
+  function recordPwaInstallOnce() {
+    if (!hasFirebaseConfig()) return;
+    if (getStore('aastu-counted-pwa') === '1') return;
+    const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    fetch(`${getFbBaseUrl()}/metrics/pwaInstalls/${id}.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ at: Date.now() })
+    }).then(() => setStore('aastu-counted-pwa', '1')).catch(() => {});
+  }
 
   function getFbBaseUrl() {
     return String(FIREBASE.databaseURL || '').trim().replace(/\/+$/, '');
@@ -2803,6 +2815,19 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   let deferredPrompt = null;
 
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (isStandalone) {
+    try {
+      const dbUrl = 'https://aastu-water-check-default-rtdb.europe-west1.firebasedatabase.app';
+      if (!localStorage.getItem('aastu-counted-pwa')) {
+        const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        fetch(`${dbUrl}/metrics/pwaInstalls/${id}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ at: Date.now() })
+        }).then(() => localStorage.setItem('aastu-counted-pwa', '1')).catch(() => {});
+      }
+    } catch {}
+  }
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
   const isSafari = /safari/i.test(navigator.userAgent) && !/crios|fxios|edgios|opios/i.test(navigator.userAgent);
 
@@ -2841,6 +2866,17 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
     hideInstallBanner();
+    try {
+      const dbUrl = 'https://aastu-water-check-default-rtdb.europe-west1.firebasedatabase.app';
+      if (!localStorage.getItem('aastu-counted-pwa')) {
+        const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        fetch(`${dbUrl}/metrics/pwaInstalls/${id}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ at: Date.now() })
+        }).then(() => localStorage.setItem('aastu-counted-pwa', '1')).catch(() => {});
+      }
+    } catch {}
   });
 
   if (iosClose && iosOverlay) {
