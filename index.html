@@ -2762,11 +2762,50 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       const params = new URLSearchParams(location.search);
       const hashMatch = /block=(\d+)/.exec(location.hash || '');
       const targetNum = params.get('block') || (hashMatch ? hashMatch[1] : '');
+      const paramBlockId = params.get('blockId') || '';
+      const reportParam = params.get('report');
+      const confirmParam = params.get('confirm') === '1';
+
       if (targetNum) {
         el.search.value = targetNum;
         render();
         const card = document.getElementById(`card-block-${targetNum}`);
         if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+
+      if (confirmParam && (reportParam === 'yes' || reportParam === 'no')) {
+        const targetId = paramBlockId || (targetNum ? `block-${targetNum}` : state.myHomeBlock);
+        const targetRow = targetId ? allRows().find(r => r.id === targetId) : null;
+        if (targetRow) {
+          const status = reportParam === 'yes' ? 'water' : 'none';
+          const bs = sideOf(targetRow.id);
+          if (!bs || !state.mySide || state.mySide === bs) {
+            state.pendingReport = { r: targetRow, status, isConfirm: false };
+            state.reportFloor = '';
+            const statusText = status === 'water' ? 'Shower available' : 'No shower';
+            el.preReportText.textContent = `Report "${statusText}" for ${targetRow.name}? (8s to undo.)`;
+            const rWrap = document.getElementById('reportFloorWrap');
+            const rPills = document.getElementById('reportFloorPills');
+            if (rWrap && rPills) {
+              rWrap.hidden = status !== 'water';
+              rPills.querySelectorAll('.floor-pill').forEach(btn => {
+                btn.classList.remove('on');
+                btn.setAttribute('aria-pressed', 'false');
+                btn.onclick = () => {
+                  const val = btn.dataset.f;
+                  state.reportFloor = state.reportFloor === val ? '' : val;
+                  rPills.querySelectorAll('.floor-pill').forEach(p => {
+                    const on = p.dataset.f === state.reportFloor;
+                    p.classList.toggle('on', on);
+                    p.setAttribute('aria-pressed', String(on));
+                  });
+                };
+              });
+            }
+            el.preReportOverlay.className = 'overlay center open';
+          }
+        }
+        try { history.replaceState({}, '', './'); } catch {}
       }
       if ('Notification' in window && Notification.permission === 'granted' && state.myHomeBlock && !getDailyCheckin()) {
         const now = new Date();
