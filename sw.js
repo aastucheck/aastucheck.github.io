@@ -1,5 +1,5 @@
 /* AASTU Water Check — Service Worker (Offline Shell + Web Push) */
-const CACHE_NAME = 'aastu-water-check-v2';
+const CACHE_NAME = 'aastu-water-check-v3';
 const APP_SHELL = [
   './',
   './index.html',
@@ -49,15 +49,21 @@ self.addEventListener('push', (event) => {
   let data = {
     title: 'AASTU Water Check',
     body: 'Is there shower water in your block today?',
-    blockNum: ''
+    blockId: '',
+    blockNum: '',
+    actions: [
+      { action: 'report_yes', title: 'Yes — water on' },
+      { action: 'report_no', title: 'No — dry' }
+    ]
   };
   try {
     if (event.data) data = { ...data, ...event.data.json() };
   } catch (e) {}
 
-  const targetUrl = data.blockNum
-    ? `./?block=${encodeURIComponent(data.blockNum)}`
-    : './';
+  const baseParams = new URLSearchParams();
+  if (data.blockNum) baseParams.set('block', String(data.blockNum));
+  if (data.blockId) baseParams.set('blockId', String(data.blockId));
+  const defaultUrl = baseParams.toString() ? `./?${baseParams.toString()}` : './';
 
   event.waitUntil(
     self.registration.showNotification(data.title, {
@@ -65,15 +71,33 @@ self.addEventListener('push', (event) => {
       icon: './icon-192.png',
       badge: './icon-192.png',
       tag: 'aastu-evening-check',
-      renotify: false,
-      data: { url: targetUrl }
+      renotify: true,
+      data: {
+        url: defaultUrl,
+        blockId: data.blockId || '',
+        blockNum: data.blockNum || ''
+      },
+      actions: Array.isArray(data.actions) ? data.actions : []
     })
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || './';
+
+  const notifData = event.notification.data || {};
+  const blockNum = notifData.blockNum || '';
+  const blockId = notifData.blockId || '';
+
+  let targetUrl = notifData.url || './';
+  if (event.action === 'report_yes' || event.action === 'report_no') {
+    const params = new URLSearchParams();
+    if (blockNum) params.set('block', String(blockNum));
+    if (blockId) params.set('blockId', String(blockId));
+    params.set('report', event.action === 'report_yes' ? 'yes' : 'no');
+    params.set('confirm', '1');
+    targetUrl = `./?${params.toString()}`;
+  }
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
