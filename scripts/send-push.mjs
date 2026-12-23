@@ -41,8 +41,13 @@ async function run() {
 
     const payload = JSON.stringify({
       title: 'AASTU Water Check',
-      body: `Hi how was the day,is there shower water in ${blockLabel} right now?`,
-      blockNum
+      body: `Hi, how was the day? Is there shower water in ${blockLabel} right now?`,
+      blockId,
+      blockNum,
+      actions: [
+        { action: 'report_yes', title: 'Yes — water on' },
+        { action: 'report_no', title: 'No — dry' }
+      ]
     });
 
     try {
