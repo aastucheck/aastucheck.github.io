@@ -476,6 +476,24 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 }
 .ios-steps{margin:0 0 14px;padding-left:18px;font-size:.94rem;line-height:1.6}
 .ios-steps li{margin-bottom:4px}
+
+.floor-wrap{margin:0 0 12px}
+.floor-wrap[hidden]{display:none}
+.floor-label{display:flex;align-items:center;justify-content:space-between;font-size:.82rem;font-weight:700;color:var(--muted);margin:0 0 6px}
+.floor-label span{font-weight:600;opacity:.85}
+.floor-pills{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.floor-pill{
+  min-height:38px;padding:6px 4px;border-radius:10px;
+  border:1.5px solid var(--line);background:var(--card);color:var(--text);
+  font-size:.84rem;font-weight:800;cursor:pointer;
+  transition:background .15s ease,border-color .15s ease,color .15s ease;
+}
+.floor-pill.on{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.floor-tag{
+  display:inline-flex;align-items:center;gap:3px;
+  font-size:.72rem;font-weight:800;padding:2px 7px;border-radius:99px;
+  background:var(--okbg);color:var(--ok);border:1px solid var(--ok-border);
+}
 </style>
 </head>
 <body>
@@ -599,7 +617,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       <button type="button" class="primary" id="dailyPromptYes" style="background:var(--ok);border-color:var(--ok);color:#fff">Yes, there is water</button>
       <button type="button" class="no" id="dailyPromptNo">No water</button>
     </div>
-    <button type="button" class="linkbtn look-btn" id="dailyPromptDismiss">Just looking / close</button>
+    <button type="button" id="dailyPromptDismiss" style="width:100%;margin-top:10px;background:var(--unkbg);border-color:var(--line);color:var(--text)">Close &amp; just browse</button>
   </div>
 </div>
 
@@ -676,6 +694,15 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="preReportTitle">
     <h3 id="preReportTitle">Confirm your report</h3>
     <p id="preReportText"></p>
+    <div class="floor-wrap" id="reportFloorWrap" hidden>
+      <div class="floor-label">How strong is the water? <span>(Optional · tap to clear)</span></div>
+      <div class="floor-pills" id="reportFloorPills" role="group" aria-label="Highest floor reached">
+        <button type="button" class="floor-pill" data-f="1">1st</button>
+        <button type="button" class="floor-pill" data-f="2">2nd</button>
+        <button type="button" class="floor-pill" data-f="3">3rd</button>
+        <button type="button" class="floor-pill" data-f="4">4th</button>
+      </div>
+    </div>
     <div class="actions">
       <button type="button" id="preReportCancel">Cancel</button>
       <button type="button" class="primary" id="preReportGo">Submit report</button>
@@ -847,6 +874,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     myHomeBlock: null,
     pendingSideAction: null,
     pendingReport: null,
+    dailyFloor: '',
+    reportFloor: '',
     quickStatus: null,
     undoState: null,
     undoTimer: null
@@ -860,6 +889,47 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   if (savedHome) state.myHomeBlock = savedHome;
 
   /* ---------- Shared Cloud Backend (Firebase Realtime Database REST + Smart Polling) ---------- */
+  const VAPID_PUBLIC_KEY = '';
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = atob(base64);
+    return Uint8Array.from([...rawData].map((ch) => ch.charCodeAt(0)));
+  }
+
+  async function hashSubEndpoint(endpoint) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+  }
+
+  async function syncPushSubscription() {
+    if (!VAPID_PUBLIC_KEY || !hasFirebaseConfig()) return;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+        });
+      }
+      const key = await hashSubEndpoint(sub.endpoint);
+      const doc = {
+        blockId: state.myHomeBlock || '',
+        sub: sub.toJSON(),
+        updatedAt: Date.now()
+      };
+      await fetch(`${getFbBaseUrl()}/pushSubs/${encodeURIComponent(key)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(doc)
+      });
+    } catch {}
+  }
+
   const FIREBASE = {
     // Example: 'https://your-project-id-default-rtdb.firebaseio.com' or 'https://your-project-id-default-rtdb.europe-west1.firebasedatabase.app'
     databaseURL: 'https://aastu-water-check-default-rtdb.europe-west1.firebasedatabase.app',
@@ -899,6 +969,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       id: doc.id,
       name: doc.name,
       status: doc.status || '',
+      lastFloor: doc.lastFloor || '',
       updatedAt: Number(doc.updatedAt) || 0,
       history: Array.isArray(doc.history) ? doc.history.slice(-MAX_HISTORY) : []
     };
@@ -947,6 +1018,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
     function getAllBuildings(cb, opts = {}) {
       const backgroundOnly = Boolean(opts && opts.backgroundOnly);
+      syncPushSubscription();
       if (hasFirebaseConfig()) {
         if (!backgroundOnly) {
           readLocalBuildings(localItems => {
@@ -1089,12 +1161,18 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
   /* ---------- Domain & Consensus Intelligence ---------- */
   function normBuilding(d, id) {
+    const hist = Array.isArray(d.history)
+      ? d.history.filter(e => e && (e.s === 'water' || e.s === 'none') && Number(e.at) > 0)
+          .map(e => ({ s: e.s, at: Number(e.at), f: e.f ? String(e.f).slice(0, 8) : '' }))
+      : [];
+    const lastF = d.lastFloor ? String(d.lastFloor).slice(0, 8) : (hist.length ? (hist[hist.length - 1].f || '') : '');
     return {
       id,
       name: String(d.name || id).slice(0, 40),
       status: d.status === 'water' || d.status === 'none' ? d.status : '',
+      lastFloor: lastF,
       updatedAt: Number(d.updatedAt) || 0,
-      history: Array.isArray(d.history) ? d.history.filter(e => e && (e.s === 'water' || e.s === 'none') && Number(e.at) > 0) : []
+      history: hist
     };
   }
 
@@ -1203,40 +1281,43 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     const ageMs = now - r.updatedAt;
     const isFresh = ageMs <= FRESH_WATER_WINDOW_MS;
     const recent = h.filter(e => e.at >= cutoff);
- // If no reports in the current 3h window, base stats on the last-known 3h session cluster around r.updatedAt
- if (!recent.length) {
-   const clusterStart = r.updatedAt - AMBER_BOUNDARY_MS;
-   const cluster = h.filter(e => e.at >= clusterStart && e.at <= r.updatedAt);
-   const session = cluster.length ? cluster : h.slice(-1);
-   const sessYes = session.filter(e => e.s === 'water').length;
-   const sessNo = session.filter(e => e.s === 'none').length;
-   const sessTotal = sessYes + sessNo;
-   const resolvedToWater = r.status === 'water';
-   const yesPct = sessTotal ? Math.round((sessYes / sessTotal) * 100) : (resolvedToWater ? 100 : 0);
-   const noPct = 100 - yesPct;
 
-   const verdict = resolvedToWater ? 'water' : 'none';
-   const staleTag = isFresh ? '' : ` · Older (${ago(r.updatedAt)})`;
-   const badgeText = resolvedToWater
-     ? `✅ Water (${yesPct}% Yes)${staleTag}`
-     : `❌ No water (${noPct}% No)${staleTag}`;
-   const note = `Last session (${sessYes} Yes / ${sessNo} No) — verify if checking now.`;
+    // If no reports in the current 3h window, base stats on the last-known 3h session cluster around r.updatedAt
+    if (!recent.length) {
+      const clusterStart = r.updatedAt - AMBER_BOUNDARY_MS;
+      const cluster = h.filter(e => e.at >= clusterStart && e.at <= r.updatedAt);
+      const session = cluster.length ? cluster : h.slice(-1);
+      const sessYes = session.filter(e => e.s === 'water').length;
+      const sessNo = session.filter(e => e.s === 'none').length;
+      const sessTotal = sessYes + sessNo;
+      const resolvedToWater = r.status === 'water';
+      const yesPct = sessTotal ? Math.round((sessYes / sessTotal) * 100) : (resolvedToWater ? 100 : 0);
+      const noPct = 100 - yesPct;
 
-   return {
-     verdict,
-     isFreshWater: resolvedToWater && isFresh,
-     badgeText,
-     yesCount: sessYes,
-     noCount: sessNo,
-     totalCount: sessTotal,
-     yesPct,
-     noPct,
-     note,
-     noteKind: isFresh ? (resolvedToWater ? 'solid' : 'dry') : 'suspect',
-     runs: runs.slice(0, 3)
-   };
- }
+      const verdict = resolvedToWater ? 'water' : 'none';
+      const staleTag = isFresh ? '' : ` · Older (${ago(r.updatedAt)})`;
+      const badgeText = resolvedToWater
+        ? `✅ Water (${yesPct}% Yes)${staleTag}`
+        : `❌ No water (${noPct}% No)${staleTag}`;
+      const lastF = r.lastFloor || (session[session.length - 1] && session[session.length - 1].f) || '';
+      const floorPart = lastF ? ` · Floor ${lastF}` : '';
+      const note = `Last session (${sessYes} Yes / ${sessNo} No)${floorPart} · verify if checking now.`;
 
+      return {
+        verdict,
+        isFreshWater: resolvedToWater && isFresh,
+        badgeText,
+        yesCount: sessYes,
+        noCount: sessNo,
+        totalCount: sessTotal,
+        yesPct,
+        noPct,
+        note,
+        noteKind: isFresh ? (resolvedToWater ? 'solid' : 'dry') : 'suspect',
+        lastFloor: lastF,
+        runs: runs.slice(0, 3)
+      };
+    }
 
     let yesCount = 0;
     let noCount = 0;
@@ -1408,8 +1489,34 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     noBtn.textContent = 'No water';
     noBtn.addEventListener('click', () => handleDailyAnswer('none'));
 
+    const floorWrap = document.createElement('div');
+    floorWrap.className = 'floor-wrap';
+    floorWrap.style.marginBottom = '10px';
+    const fLbl = document.createElement('div');
+    fLbl.className = 'floor-label';
+    fLbl.innerHTML = 'Pressure: reaches up to floor <span>(Optional)</span>';
+    const fPills = document.createElement('div');
+    fPills.className = 'floor-pills';
+    [['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['4', '4th']].forEach(([val, txt]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'floor-pill' + (state.dailyFloor === val ? ' on' : '');
+      b.textContent = txt;
+      b.setAttribute('aria-pressed', String(state.dailyFloor === val));
+      b.addEventListener('click', () => {
+        state.dailyFloor = state.dailyFloor === val ? '' : val;
+        fPills.querySelectorAll('.floor-pill').forEach(p => {
+          const on = p.textContent === txt && state.dailyFloor === val;
+          p.classList.toggle('on', on);
+          p.setAttribute('aria-pressed', String(on));
+        });
+      });
+      fPills.appendChild(b);
+    });
+    floorWrap.append(fLbl, fPills);
+
     actions.append(yesBtn, noBtn);
-    el.dailyCard.append(head, hint, actions);
+    el.dailyCard.append(head, hint, floorWrap, actions);
   }
 
   function handleDailyAnswer(status) {
@@ -1442,13 +1549,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     const prevCheckinRaw = getStore('aastu-daily-checkin');
     const prevCheckin = prevCheckinRaw ? JSON.parse(prevCheckinRaw) : null;
 
+    const floorVal = status === 'water' ? (state.dailyFloor || '') : '';
+    state.dailyFloor = '';
     const now = Date.now();
     const nextHistory = getHistory(targetBlock).slice(-(MAX_HISTORY - 1));
-    nextHistory.push({ s: status, at: now });
+    nextHistory.push({ s: status, at: now, f: floorVal });
     const doc = {
       id: targetBlock.id,
       name: targetBlock.name,
       status,
+      lastFloor: status === 'water' ? floorVal : '',
       updatedAt: now,
       history: nextHistory
     };
@@ -1844,6 +1954,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
         syncTag.textContent = '⏳ Updating…';
         nameLine.appendChild(syncTag);
       }
+      if (badgeState === 'water' && r.lastFloor) {
+        const ord = r.lastFloor === '1' ? '1st' : r.lastFloor === '2' ? '2nd' : r.lastFloor === '3' ? '3rd' : r.lastFloor === '4' ? '4th' : r.lastFloor;
+        const fTag = document.createElement('span');
+        fTag.className = 'floor-tag';
+        fTag.textContent = `↑ Reaches ${ord}`;
+        nameLine.appendChild(fTag);
+      }
       titleStack.appendChild(nameLine);
 
       const badge = document.createElement('span');
@@ -2009,9 +2126,28 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     }
 
     state.pendingReport = { r, status, isConfirm };
+    state.reportFloor = '';
     const statusText = status === 'water' ? 'Shower available' : 'No shower';
     el.preReportText.textContent =
       `Report "${statusText}" for ${r.name}? (8s to undo.)`;
+    const rWrap = document.getElementById('reportFloorWrap');
+    const rPills = document.getElementById('reportFloorPills');
+    if (rWrap && rPills) {
+      rWrap.hidden = status !== 'water';
+      rPills.querySelectorAll('.floor-pill').forEach(btn => {
+        btn.classList.remove('on');
+        btn.setAttribute('aria-pressed', 'false');
+        btn.onclick = () => {
+          const val = btn.dataset.f;
+          state.reportFloor = state.reportFloor === val ? '' : val;
+          rPills.querySelectorAll('.floor-pill').forEach(p => {
+            const on = p.dataset.f === state.reportFloor;
+            p.classList.toggle('on', on);
+            p.setAttribute('aria-pressed', String(on));
+          });
+        };
+      });
+    }
     el.preReportOverlay.className = 'overlay center open';
   }
 
@@ -2023,10 +2159,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       updatedAt: r.updatedAt || 0,
       history: getHistory(r).slice()
     };
+    const floorVal = status === 'water' ? (state.reportFloor || '') : '';
+    state.reportFloor = '';
     const now = Date.now();
     const nextHistory = getHistory(r).slice(-(MAX_HISTORY - 1));
-    nextHistory.push({ s: status, at: now });
-    const doc = { id: r.id, name: r.name, status, updatedAt: now, history: nextHistory };
+    nextHistory.push({ s: status, at: now, f: floorVal });
+    const doc = { id: r.id, name: r.name, status, lastFloor: status === 'water' ? floorVal : '', updatedAt: now, history: nextHistory };
 
     db.putBuilding(doc, ok => {
       if (!ok) {
@@ -2524,9 +2662,24 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     }
   }
 
+  const PROMPT_BACKOFF_MS = 3 * 24 * 60 * 60 * 1000;
+
+  function requestNativeNotificationPermissionOnce() {
+    if (!('Notification' in window)) return;
+    if (Notification.permission !== 'default') return;
+    if (getStore('aastu-notif-asked') === '1') return;
+    setStore('aastu-notif-asked', '1');
+    try {
+      const res = Notification.requestPermission();
+      if (res && typeof res.then === 'function') res.then(() => syncPushSubscription()).catch(() => {});
+    } catch {}
+  }
+
   function wasDailyPromptHandledToday() {
     const today = localDayKey();
     if (getStore('aastu-daily-prompt-seen') === today) return true;
+    const snoozeUntil = Number(getStore('aastu-prompt-snooze-until') || 0);
+    if (snoozeUntil > Date.now()) return true;
     const checkin = getDailyCheckin();
     return Boolean(checkin && checkin.day === today);
   }
@@ -2547,18 +2700,32 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
   function dismissDailyPrompt() {
     markDailyPromptSeenToday();
+    const misses = Number(getStore('aastu-prompt-misses') || 0) + 1;
+    if (misses >= 2) {
+      setStore('aastu-prompt-misses', '0');
+      setStore('aastu-prompt-snooze-until', String(Date.now() + PROMPT_BACKOFF_MS));
+    } else {
+      setStore('aastu-prompt-misses', String(misses));
+    }
     el.dailyPromptOverlay.className = 'overlay center';
+    requestNativeNotificationPermissionOnce();
   }
 
   document.getElementById('dailyPromptYes').addEventListener('click', () => {
     markDailyPromptSeenToday();
+    setStore('aastu-prompt-misses', '0');
+    delStore('aastu-prompt-snooze-until');
     el.dailyPromptOverlay.className = 'overlay center';
+    requestNativeNotificationPermissionOnce();
     handleDailyAnswer('water');
   });
 
   document.getElementById('dailyPromptNo').addEventListener('click', () => {
     markDailyPromptSeenToday();
+    setStore('aastu-prompt-misses', '0');
+    delStore('aastu-prompt-snooze-until');
     el.dailyPromptOverlay.className = 'overlay center';
+    requestNativeNotificationPermissionOnce();
     handleDailyAnswer('none');
   });
 
@@ -2580,6 +2747,33 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       render();
       updateFooterStatus();
       openDailyPromptIfNeeded();
+      const params = new URLSearchParams(location.search);
+      const hashMatch = /block=(\d+)/.exec(location.hash || '');
+      const targetNum = params.get('block') || (hashMatch ? hashMatch[1] : '');
+      if (targetNum) {
+        el.search.value = targetNum;
+        render();
+        const card = document.getElementById(`card-block-${targetNum}`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if ('Notification' in window && Notification.permission === 'granted' && state.myHomeBlock && !getDailyCheckin()) {
+        const now = new Date();
+        if (now.getHours() >= 19 && getStore('aastu-evening-ping-day') !== localDayKey()) {
+          setStore('aastu-evening-ping-day', localDayKey());
+          try {
+            const n = new Notification('AASTU Water Check', {
+              body: `Is there water in ${blockNameById(state.myHomeBlock)}?`,
+              tag: 'aastu-evening-check',
+              renotify: false
+            });
+            n.onclick = () => {
+              window.focus();
+              const c = document.getElementById(`card-${state.myHomeBlock}`);
+              if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            };
+          } catch {}
+        }
+      }
       if (hasFirebaseConfig()) {
         setInterval(syncFromCloud, FIREBASE.pollIntervalMs);
         document.addEventListener('visibilitychange', () => {
