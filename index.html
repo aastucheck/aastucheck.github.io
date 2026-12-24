@@ -494,60 +494,158 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   font-size:.72rem;font-weight:800;padding:2px 7px;border-radius:99px;
   background:var(--okbg);color:var(--ok);border:1px solid var(--ok-border);
 }
+
+/* v4 Reporter-First Structural Overhaul */
+.v4-top{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 14px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  margin:0 0 12px;box-shadow:var(--shadow);
+}
+.v4-brand{display:flex;align-items:center;gap:8px;font-weight:900;font-size:1.05rem;letter-spacing:-.01em}
+.v4-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.v4-pill{
+  border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;
+  padding:6px 11px;font-size:.78rem;font-weight:800;min-height:0;flex:none;cursor:pointer;
+}
+.v4-install-mini{
+  background:var(--acc);border-color:var(--acc);color:#10202d;
+}
+
+.v4-hero-box{
+  border-radius:20px;padding:18px;margin:0 0 14px;
+  background:var(--card);border:2px solid var(--line);box-shadow:var(--shadow);
+}
+.v4-hero-box.is-water{background:var(--ok-card);border-color:var(--ok-border)}
+.v4-hero-box.is-none{background:var(--no-card);border-color:var(--no-border)}
+.v4-hero-kicker{font-size:.76rem;font-weight:900;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 4px}
+.v4-hero-title{font-size:1.35rem;font-weight:900;margin:0 0 6px;line-height:1.2}
+.v4-hero-sub{font-size:.9rem;color:var(--muted);margin:0 0 14px}
+.v4-hero-cta{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.v4-hero-cta button{min-height:54px;font-size:1.02rem;font-weight:900;border-radius:14px}
+
+.v4-strip{
+  display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:0 0 10px;
+  scrollbar-width:none;
+}
+.v4-strip::-webkit-scrollbar{display:none}
+.v4-chip-card{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;
+  padding:8px 12px;border-radius:999px;border:1.5px solid var(--line);
+  background:var(--card);font-size:.82rem;font-weight:800;min-height:0;cursor:pointer;
+}
+.v4-chip-card.ok{border-color:var(--ok-border);background:var(--ok-card);color:var(--ok)}
+.v4-chip-card.no{border-color:var(--no-border);background:var(--no-card);color:var(--no)}
+
+.v4-grid-toggle{
+  width:100%;display:flex;align-items:center;justify-content:space-between;
+  padding:12px 14px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);
+  font-weight:800;font-size:.92rem;margin:8px 0 10px;cursor:pointer;
+}
+
+/* 3-element compact grid cards */
+#list.v4-collapsed{display:none}
+#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:900px){
+  main{max-width:860px;padding:24px 20px 96px}
+  .layout{display:block}
+  .side{display:block;position:static;max-height:none;padding:0;margin-bottom:14px}
+  .side .brand,.side .stripe,.side .hero,.side .note-details,.side .sideline{display:none}
+  #list{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.v4-card{
+  background:var(--card);border:1.5px solid var(--line);border-radius:14px;
+  padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow);
+}
+.v4-card.state-water{background:var(--ok-card);border-color:var(--ok-border)}
+.v4-card.state-none{background:var(--no-card);border-color:var(--no-border)}
+.v4-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.v4-card-name{font-weight:900;font-size:1rem}
+.v4-card-age{font-size:.74rem;font-weight:700;color:var(--muted)}
+.v4-card-status{font-size:.82rem;font-weight:800}
+.v4-card-status.water{color:var(--ok)}
+.v4-card-status.none{color:var(--no)}
+.v4-card-status.contested{color:var(--warn)}
+.v4-card-status.unknown{color:var(--unk)}
+.v4-card-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.v4-card-actions button{min-height:38px;padding:6px 8px;font-size:.8rem;border-radius:10px}
+
+.v4-floor-pill{
+  font-size:.7rem;font-weight:900;padding:1px 6px;border-radius:99px;
+  background:var(--okbg);color:var(--ok);border:1px solid var(--ok-border);
+  letter-spacing:.01em;
+}
+.v4-card-floor{
+  font-size:.72rem;font-weight:800;color:var(--ok);
+  background:var(--okbg);border:1px solid var(--ok-border);
+  padding:1px 7px;border-radius:99px;margin-left:auto;
+}
+.v4-footer-links{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;
+  margin-top:18px;font-size:.84rem;color:var(--muted);
+}
+</style>
 </style>
 </head>
 <body>
 <main>
+  <header class="v4-top">
+    <div class="v4-brand">💧 AASTU Check</div>
+    <div class="v4-meta">
+      <button type="button" class="v4-pill" id="v4SectionBtn">Pick dorm</button>
+      <button type="button" class="v4-pill v4-install-mini" id="pwaInstallBtn" hidden>Install</button>
+    </div>
+  </header>
+
+  <!-- Hidden/compatible containers kept for existing JS bindings -->
+  <div class="install-banner" id="pwaInstallBanner" hidden></div>
   <div class="layout">
     <aside class="side">
-      <div class="brand">
-        <span class="logo">AASTU</span>
-        <span class="tag">University for Industry</span>
-      </div>
-      <div class="stripe"></div>
+      <div class="brand"></div><div class="stripe"></div>
+      <div class="hero" id="track" hidden></div>
+      <details class="note note-details" hidden></details>
+      <p class="sideline" id="sideLine" hidden></p>
+    </aside>
 
-      <div class="hero" aria-roledescription="carousel">
-        <div class="track" id="track">
-          <div class="slide s1">
-            <div class="ico" aria-hidden="true">🤝</div>
-            <h2>This runs on trust</h2>
-            <p>Student reports only. Check the shower first.</p>
-          </div>
-          <div class="slide s2">
-            <div class="ico" aria-hidden="true">📣</div>
-            <h2>See it, say it</h2>
-            <p>One tap saves neighbors a wasted walk.</p>
-          </div>
-          <div class="slide s3">
-            <div class="ico" aria-hidden="true">🌱</div>
-            <h2>Help fellow students</h2>
-            <p>Water running or dry—share what you see.</p>
-          </div>
-        </div>
-        <div class="dots" id="dots">
-          <button type="button" class="on" aria-label="Slide 1" aria-current="true"></button>
-          <button type="button" aria-label="Slide 2"></button>
-          <button type="button" aria-label="Slide 3"></button>
-        </div>
+    <section class="content">
+      <section class="v4-hero-box" id="v4HeroBox">
+        <p class="v4-hero-kicker" id="v4HeroKicker">Reporter First · 1-Tap Check-In</p>
+        <h2 class="v4-hero-title" id="v4HeroTitle">Did you check your block today?</h2>
+        <p class="v4-hero-sub" id="v4HeroSub">Your report keeps the whole dorm informed.</p>
+        <div class="daily-card" id="dailyCard" style="border:0;background:transparent;box-shadow:none;padding:0;margin:0"></div>
+      </section>
+
+      <div class="undo-bar" id="undoBar" role="status" aria-live="polite">
+        <span id="undoText">Report saved</span>
+        <button id="undoButton" type="button">Undo</button>
       </div>
 
-      <h1>💧 AASTU Water Check</h1>
-      <p class="sub">Student-run tracker for Blocks 1–30. Check anytime or report whenever you check a shower.</p>
-      <details class="note note-details">
-        <summary class="note-summary">
-          <span>ℹ️ How it works</span>
-          <span class="note-chev" aria-hidden="true">▾</span>
-        </summary>
-        <ul class="note-list">
-          <li><span class="note-dot">🟢</span><span><strong>Running</strong> when most recent eyes say water is on.</span></li>
-          <li><span class="note-dot">🔴</span><span><strong>Dry</strong> when most recent reports say taps are off.</span></li>
-          <li><span class="note-dot">🟠</span><span><strong>Split</strong> while reports are tied; settles automatically.</span></li>
-          <li><span class="note-dot">⚡</span><span><strong>Quick strip</strong> groups running &amp; dry blocks for fast jumps.</span></li>
-        </ul>
-      </details>
-      <p class="sideline" id="sideLine"></p>
+      <p class="summary" id="summary" role="status" aria-live="polite" style="display:none"></p>
 
-      <div class="card addcard">
+      <div class="avail-spotlight" id="availSpotlight" hidden>
+        <div class="spot-head" style="display:none"><p id="spotTitle"></p></div>
+        <div class="v4-strip" id="spotPills"></div>
+      </div>
+
+      <button type="button" class="v4-grid-toggle" id="v4GridToggle" aria-expanded="false">
+        <span id="v4GridToggleLabel">All 30 blocks (tap to expand)</span>
+        <span id="v4GridChev">▾</span>
+      </button>
+
+      <div class="bar" id="v4FilterBar" style="display:none;position:static;box-shadow:none">
+        <div class="chips" id="chips">
+          <button type="button" class="chip on" data-g="all">All</button>
+          <button type="button" class="chip" data-g="f">🌸 Female · 1–8</button>
+          <button type="button" class="chip" data-g="m">🛡️ Male · 9–30</button>
+        </div>
+        <div class="srow">
+          <input id="q" type="search" placeholder="Block #, e.g. 12" autocomplete="off" aria-label="Search for a block">
+          <button type="button" class="chip" id="availBtn" aria-pressed="false">💧 Water only</button>
+        </div>
+      </div>
+
+      <div id="list" class="v4-collapsed"><p class="msg">Loading…</p></div>
+
+      <div class="card addcard" style="margin-top:14px">
         <button type="button" class="collapsed-link" id="addToggle" aria-expanded="false" aria-controls="addWrap">＋ Building not listed?</button>
         <div id="addWrap" hidden>
           <form id="add">
@@ -557,53 +655,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
           <p id="status" class="when status-msg" role="status" aria-live="polite"></p>
         </div>
       </div>
-    </aside>
-
-    <section class="content">
-      <div class="install-banner" id="pwaInstallBanner" hidden>
-        <div class="install-banner-text">
-          <p class="install-banner-title">📲 Install AASTU Water Check</p>
-          <p class="install-banner-sub">Add to your Home Screen for faster one-tap checks — works like a real app.</p>
-        </div>
-        <button type="button" id="pwaInstallBtn" class="install-cta" aria-label="Install AASTU Water Check app">Install App</button>
-      </div>
-
-      <p class="summary" id="summary" role="status" aria-live="polite"></p>
-
-      <!-- Daily Home-Block Status Card (Resets at Midnight + 30m Change Cooldown) -->
-      <div class="daily-card" id="dailyCard"></div>
-
-      <div class="undo-bar" id="undoBar" role="status" aria-live="polite">
-        <span id="undoText">Report saved</span>
-        <button id="undoButton" type="button">Undo</button>
-      </div>
-
-      <div class="bar">
-        <div class="chips" id="chips">
-          <button type="button" class="chip on" data-g="all">All</button>
-          <button type="button" class="chip" data-g="f">🌸 Female · 1–8</button>
-          <button type="button" class="chip" data-g="m">🛡️ Male · 9–30</button>
-        </div>
-        <div class="srow">
-          <input id="q" type="search" placeholder="Search block number, e.g. 12" autocomplete="off" aria-label="Search for a block">
-          <button type="button" class="chip" id="availBtn" aria-pressed="false">✅ Has water</button>
-        </div>
-      </div>
-
-      <!-- Pinned Water Status Spotlight (Running & Dry) -->
-      <div class="avail-spotlight" id="availSpotlight" hidden>
-        <div class="spot-head">
-          <p class="spot-title" id="spotTitle">💧 Live Block Snapshot</p>
-          <span class="spot-sub">Most recent first · Tap to view</span>
-        </div>
-        <div class="spot-groups" id="spotPills"></div>
-      </div>
-
-      <div id="list"><p class="msg">Loading…</p></div>
     </section>
   </div>
 
-  <p class="foot" id="foot">Reports and feedback are currently saved on this device.</p>
+  <div class="v4-footer-links">
+    <span id="foot">Live shared reports via Firebase</span>
+    <button type="button" class="linkbtn subtle" id="v4ChangeBlockBtn">Change block</button>
+    <button type="button" class="linkbtn subtle" id="v4SwitchSideBtn">Switch dorm</button>
+  </div>
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -710,7 +769,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   </div>
 </div>
 
-<div class="fb-bar">Questions or ideas? <button type="button" id="fbOpen" aria-label="Send feedback">💬 Send feedback</button></div>
+<div class="v4-footer-links" style="margin-top:8px"><button type="button" class="linkbtn subtle" id="fbOpen" aria-label="Send feedback">💬 Send feedback</button></div>
 
 <div class="overlay" id="fbOverlay">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbTitle">
@@ -1309,8 +1368,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       const verdict = resolvedToWater ? 'water' : 'none';
       const staleTag = isFresh ? '' : ` · Older (${ago(r.updatedAt)})`;
       const badgeText = resolvedToWater
-        ? `✅ Water (${yesPct}% Yes)${staleTag}`
-        : `❌ No water (${noPct}% No)${staleTag}`;
+        ? `✅ Water on${staleTag}`
+        : `❌ No water${staleTag}`;
       const lastF = r.lastFloor || (session[session.length - 1] && session[session.length - 1].f) || '';
       const floorPart = lastF ? ` · Floor ${lastF}` : '';
       const note = `Last session (${sessYes} Yes / ${sessNo} No)${floorPart} · verify if checking now.`;
@@ -1355,12 +1414,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     if (yesCount === noCount) {
       const minsLeft = Math.max(1, Math.ceil((r.updatedAt + AMBER_BOUNDARY_MS - now) / 60000));
       verdict = 'contested';
-      badgeText = `⚠️ Split 50/50 (${yesCount}–${noCount})`;
+      badgeText = `⚠️ Split (${yesCount}–${noCount})`;
       note = `50/50 tie (${yesCount}–${noCount}) · ${minsLeft}m left in 3h window.`;
       noteKind = 'suspect';
     } else if (yesCount > noCount) {
       verdict = 'water';
-      badgeText = `✅ Water (${yesPct}% Yes)`;
+      badgeText = `✅ Water on`;
       if (recentShiftToWater) {
         note = `Latest reports show water returned (${yesCount}–${noCount}).`;
         noteKind = 'solid';
@@ -1378,7 +1437,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       }
     } else {
       verdict = 'none';
-      badgeText = `❌ No water (${noPct}% No)`;
+      badgeText = `❌ No water`;
       if (recentShiftToDry) {
         note = `Latest reports show no water (${noCount}–${yesCount}).`;
         noteKind = 'dry';
@@ -1407,6 +1466,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       noPct,
       note,
       noteKind,
+      lastFloor: r.lastFloor || (recent.slice().reverse().find(e => e.f)?.f) || '',
       runs: runs.slice(0, 3)
     };
   }
@@ -1460,7 +1520,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
         const nextStatus = isWater ? 'none' : 'water';
         const target = allRows().find(r => r.id === checkin.blockId);
         if (!target) return;
-        commitDailyCheckin(target, nextStatus, true);
+        openPreReportModal(target, nextStatus, false, true);
       });
 
       row.append(left, changeBtn);
@@ -1629,13 +1689,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     }
 
     el.availSpotlight.hidden = false;
-    el.spotTitle.textContent = '⚡ Quick Status Strip';
+    el.spotTitle.textContent = 'Live now';
 
     const buildPill = ({ r, a }, isDry) => {
       const bs = sideOf(r.id);
       const pill = document.createElement('button');
       pill.type = 'button';
-      pill.className = isDry ? 'spot-pill dry' : 'spot-pill';
+      pill.className = isDry ? 'v4-chip-card no' : 'v4-chip-card ok';
       pill.setAttribute('aria-label', `View ${r.name} details`);
 
       if (bs) {
@@ -1657,6 +1717,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       ageSpan.textContent = `· ${ago(r.updatedAt)}`;
 
       pill.append(nameSpan, pctSpan, ageSpan);
+
+      if (!isDry && a.lastFloor) {
+        const flSpan = document.createElement('span');
+        flSpan.className = 'v4-floor-pill';
+        flSpan.textContent = `Up to ${floorOrdinal(a.lastFloor)}`;
+        pill.appendChild(flSpan);
+      }
       pill.addEventListener('click', () => openBlockDetailModal(r));
       return pill;
     };
@@ -1819,11 +1886,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     const yesBtn = document.createElement('button');
     yesBtn.type = 'button';
     yesBtn.className = 'yes';
-    yesBtn.textContent = 'Shower available';
+    yesBtn.textContent = '💧 Water';
     const noBtn = document.createElement('button');
     noBtn.type = 'button';
     noBtn.className = 'no';
-    noBtn.textContent = 'No shower';
+    noBtn.textContent = 'No water';
     if (otherDorm) {
       yesBtn.disabled = true;
       noBtn.disabled = true;
@@ -1865,8 +1932,64 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     }
   }
 
+
+  // v4 Top bar & collapsible grid wiring
+  const v4SectionBtn = document.getElementById('v4SectionBtn');
+  const v4GridToggle = document.getElementById('v4GridToggle');
+  const v4FilterBar = document.getElementById('v4FilterBar');
+  const v4GridChev = document.getElementById('v4GridChev');
+  const v4HeroBox = document.getElementById('v4HeroBox');
+  const v4HeroTitle = document.getElementById('v4HeroTitle');
+  const v4HeroSub = document.getElementById('v4HeroSub');
+  const v4ChangeBlockBtn = document.getElementById('v4ChangeBlockBtn');
+  const v4SwitchSideBtn = document.getElementById('v4SwitchSideBtn');
+
+  let v4GridExpanded = false;
+  function syncV4Header() {
+    if (v4SectionBtn) {
+      if (state.mySide && state.myHomeBlock) {
+        v4SectionBtn.textContent = `${state.mySide === 'f' ? '🌸' : '🛡️'} ${blockNameById(state.myHomeBlock)}`;
+      } else if (state.mySide) {
+        v4SectionBtn.textContent = state.mySide === 'f' ? '🌸 Female' : '🛡️ Male';
+      } else {
+        v4SectionBtn.textContent = 'Pick dorm';
+      }
+    }
+    const checkin = getDailyCheckin();
+    if (v4HeroBox) {
+      v4HeroBox.classList.remove('is-water', 'is-none');
+      if (checkin) v4HeroBox.classList.add(checkin.status === 'water' ? 'is-water' : 'is-none');
+    }
+    if (v4HeroTitle && v4HeroSub) {
+      if (state.myHomeBlock) {
+        const bName = blockNameById(state.myHomeBlock);
+        v4HeroTitle.textContent = checkin ? `${bName} checked today` : `Report ${bName}`;
+        v4HeroSub.textContent = checkin
+          ? 'Thanks for keeping your neighbors updated.'
+          : 'One tap updates your block for everyone.';
+      } else {
+        v4HeroTitle.textContent = 'Report your block first';
+        v4HeroSub.textContent = 'Pick Yes or No below — takes 5 seconds.';
+      }
+    }
+  }
+
+  if (v4SectionBtn) v4SectionBtn.addEventListener('click', () => state.mySide ? openChangeBlockModal() : openSideModal());
+  if (v4ChangeBlockBtn) v4ChangeBlockBtn.addEventListener('click', () => state.mySide ? openChangeBlockModal() : openSideModal());
+  if (v4SwitchSideBtn) v4SwitchSideBtn.addEventListener('click', () => openSwitchModal());
+  if (v4GridToggle) {
+    v4GridToggle.addEventListener('click', () => {
+      v4GridExpanded = !v4GridExpanded;
+      v4GridToggle.setAttribute('aria-expanded', String(v4GridExpanded));
+      if (v4FilterBar) v4FilterBar.style.display = v4GridExpanded ? 'block' : 'none';
+      el.list.classList.toggle('v4-collapsed', !v4GridExpanded);
+      if (v4GridChev) v4GridChev.textContent = v4GridExpanded ? '▴' : '▾';
+    });
+  }
+
   /* ---------- Rendering ---------- */
   function render() {
+    syncV4Header();
     renderDailyCard();
     el.list.textContent = '';
     if (!state.loaded && !state.rows.length && !state.syncing) {
@@ -1912,171 +2035,59 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       return;
     }
 
-    shown.forEach((r, idx) => {
+    shown.forEach((r) => {
       const analysis = analyzeBlock(r);
       const badgeState = analysis.verdict;
       const bs = sideOf(r.id);
       const otherDorm = Boolean(bs) && Boolean(state.mySide) && state.mySide !== bs;
-      const isHomeBlock = state.myHomeBlock === r.id;
-      const isStale = Boolean(r.updatedAt) && (Date.now() - r.updatedAt > STALE_WINDOW_MS);
 
       const card = document.createElement('div');
       card.id = `card-${r.id}`;
-      const dormClass = bs === 'f' ? ' dorm-f' : bs === 'm' ? ' dorm-m' : '';
-      const stateClass = badgeState === 'water'
-        ? ' state-water'
-        : badgeState === 'none'
-          ? ' state-none'
-          : badgeState === 'contested'
-            ? ' state-contested'
-            : '';
-      card.className = 'card' + dormClass + stateClass + (state.animate ? ' in' : '') + (isStale ? ' stale' : '');
-      if (state.animate) card.style.animationDelay = `${Math.min(idx, 8) * 20}ms`;
+      card.className = 'v4-card' + (badgeState === 'water' ? ' state-water' : badgeState === 'none' ? ' state-none' : '');
 
       const top = document.createElement('div');
-      top.className = 'row';
-
-      const titleStack = document.createElement('div');
-      titleStack.className = 'title-stack';
-
-      const nameLine = document.createElement('div');
-      nameLine.className = 'name-line';
-      const nm = document.createElement('div');
-      nm.className = 'name';
+      top.className = 'v4-card-top';
+      const nm = document.createElement('span');
+      nm.className = 'v4-card-name';
       nm.textContent = r.name;
-      nameLine.appendChild(nm);
+      const age = document.createElement('span');
+      age.className = 'v4-card-age';
+      age.textContent = r.updatedAt ? ago(r.updatedAt) : '—';
+      top.append(nm, age);
 
-      if (isHomeBlock) {
-        const homeBadge = document.createElement('span');
-        homeBadge.className = 'my-home-tag';
-        homeBadge.textContent = '🏠 Your Block';
-        nameLine.appendChild(homeBadge);
-      }
-
-      if (bs) {
-        const dTag = document.createElement('span');
-        dTag.className = `dorm-tag ${bs}`;
-        dTag.textContent = bs === 'f' ? '🌸 Female Dorm' : '🛡️ Male Dorm';
-        nameLine.appendChild(dTag);
-      }
-
-      if (state.syncing) {
-        const syncTag = document.createElement('span');
-        syncTag.className = 'sync-pill';
-        syncTag.textContent = '⏳ Updating…';
-        nameLine.appendChild(syncTag);
-      }
-      if (badgeState === 'water' && r.lastFloor) {
-        const ord = r.lastFloor === '1' ? '1st' : r.lastFloor === '2' ? '2nd' : r.lastFloor === '3' ? '3rd' : r.lastFloor === '4' ? '4th' : r.lastFloor;
-        const fTag = document.createElement('span');
-        fTag.className = 'floor-tag';
-        fTag.textContent = `↑ Reaches ${ord}`;
-        nameLine.appendChild(fTag);
-      }
-      titleStack.appendChild(nameLine);
-
-      const badge = document.createElement('span');
-      badge.className = `badge ${badgeState}`;
-      badge.textContent = analysis.badgeText;
-
-      if (r.updatedAt) {
-        const age = document.createElement('small');
-        age.className = 'report-age';
-        age.textContent = `Updated ${ago(r.updatedAt)}`;
-        badge.appendChild(age);
-      }
-
-      top.append(titleStack, badge);
-      card.appendChild(top);
-
-      const when = document.createElement('div');
-      when.className = 'when';
-      if (!r.updatedAt) {
-        when.textContent = 'No reports yet';
-      } else {
-        when.textContent = `Latest report ${ago(r.updatedAt)} · ${analysis.totalCount} ${analysis.totalCount === 1 ? 'report' : 'reports'}`;
-      }
-      card.appendChild(when);
-
-      if (r.updatedAt && analysis.totalCount > 0) {
-        const cons = document.createElement('div');
-        cons.className = 'consensus';
-
-        const cTop = document.createElement('div');
-        cTop.className = 'cons-top';
-        const cPct = document.createElement('span');
-        cPct.className = 'cons-pct';
-        cPct.textContent = `${analysis.yesPct}% Water · ${analysis.noPct}% Dry`;
-        const cCnt = document.createElement('span');
-        cCnt.className = 'cons-counts';
-        cCnt.textContent = `${analysis.yesCount} Yes / ${analysis.noCount} No`;
-        cTop.append(cPct, cCnt);
-
-        const bar = document.createElement('div');
-        bar.className = 'cons-bar';
-        const fill = document.createElement('div');
-        fill.className = 'cons-fill';
-        fill.style.width = `${analysis.yesPct}%`;
-        bar.appendChild(fill);
-
-        cons.append(cTop, bar);
-
-        if (analysis.note) {
-          const cNote = document.createElement('p');
-          cNote.className = 'cons-note' + (analysis.noteKind ? ` ${analysis.noteKind}` : '');
-          cNote.textContent = analysis.note;
-          cons.appendChild(cNote);
-        }
-
-        card.appendChild(cons);
-      }
-
-      if (analysis.runs.length > 1) {
-        const hist = document.createElement('div');
-        hist.className = 'hist';
-        hist.textContent = 'Earlier: ' + analysis.runs.slice(1).map(x => `${statusLabel(x.s)} ${ago(x.at)}`).join(' · ');
-        card.appendChild(hist);
-      }
-
-      const tipRow = document.createElement('div');
-      tipRow.className = 'tiprow';
-      const tip = document.createElement('div');
-      tip.className = 'tip';
-      tip.textContent = otherDorm
-        ? `View only · ${bs === 'f' ? 'Female dorm building' : 'Male dorm building'}`
-        : 'Just checked this block?';
-      tipRow.appendChild(tip);
-
-      if (!otherDorm && r.updatedAt && (analysis.verdict === 'water' || analysis.verdict === 'none')) {
-        const cf = document.createElement('button');
-        cf.type = 'button';
-        cf.className = 'confirm';
-        cf.textContent = '👍 Confirm';
-        cf.addEventListener('click', () => requestReport(r, analysis.verdict, true));
-        tipRow.appendChild(cf);
+      const st = document.createElement('div');
+      st.className = `v4-card-status ${badgeState}`;
+      st.style.display = 'flex';
+      st.style.alignItems = 'center';
+      st.style.gap = '6px';
+      const stTxt = document.createElement('span');
+      stTxt.textContent = badgeState === 'water' ? '💧 Water on' : badgeState === 'none' ? 'No water' : badgeState === 'contested' ? 'Split' : 'No report';
+      st.appendChild(stTxt);
+      if (badgeState === 'water' && analysis.lastFloor) {
+        const flBadge = document.createElement('span');
+        flBadge.className = 'v4-card-floor';
+        flBadge.textContent = `Up to ${floorOrdinal(analysis.lastFloor)}`;
+        st.appendChild(flBadge);
       }
 
       const btns = document.createElement('div');
-      btns.className = 'btns';
+      btns.className = 'v4-card-actions';
       const yesBtn = document.createElement('button');
       yesBtn.type = 'button';
       yesBtn.className = 'yes';
-      yesBtn.textContent = 'Shower available';
+      yesBtn.textContent = '💧 Water';
+      yesBtn.disabled = otherDorm;
+      yesBtn.addEventListener('click', () => requestReport(r, 'water', false));
+
       const noBtn = document.createElement('button');
       noBtn.type = 'button';
       noBtn.className = 'no';
-      noBtn.textContent = 'No shower';
-
-      if (otherDorm) {
-        yesBtn.disabled = true;
-        noBtn.disabled = true;
-      }
-
-      yesBtn.addEventListener('click', () => requestReport(r, 'water', false));
+      noBtn.textContent = 'No water';
+      noBtn.disabled = otherDorm;
       noBtn.addEventListener('click', () => requestReport(r, 'none', false));
-      btns.append(yesBtn, noBtn);
-      card.append(tipRow, btns);
 
+      btns.append(yesBtn, noBtn);
+      card.append(top, st, btns);
       el.list.appendChild(card);
     });
   }
@@ -2114,34 +2125,21 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     setStore(`aastu-mine-${id}`, JSON.stringify({ s: status, at: Date.now() }));
   }
 
-  function requestReport(r, status, isConfirm) {
-    const bs = sideOf(r.id);
-    if (bs) {
-      if (!state.mySide) {
-        openSideModal(() => requestReport(r, status, isConfirm));
-        return;
-      }
-      if (state.mySide !== bs) {
-        toast(`${r.name} is a ${bs === 'f' ? 'female' : 'male'} dorm building. You can only report blocks in your section.`);
-        return;
-      }
-    }
+  function floorOrdinal(f) {
+    if (f === '1') return '1st';
+    if (f === '2') return '2nd';
+    if (f === '3') return '3rd';
+    if (f === '4') return '4th';
+    return f ? `F${f}` : '';
+  }
 
-    const cd = cooldownMessage(r.id);
-    if (cd) { toast(cd); return; }
-
-    // If reporting on their home block, route directly through the daily check-in flow
-    if (state.myHomeBlock === r.id) {
-      const checkin = getDailyCheckin();
-      commitDailyCheckin(r, status, Boolean(checkin));
-      return;
-    }
-
-    state.pendingReport = { r, status, isConfirm };
+  function openPreReportModal(r, status, isConfirm = false, isHomeDaily = false) {
+    state.pendingReport = { r, status, isConfirm, isHomeDaily };
     state.reportFloor = '';
     const statusText = status === 'water' ? 'Shower available' : 'No shower';
-    el.preReportText.textContent =
-      `Report "${statusText}" for ${r.name}? (8s to undo.)`;
+    el.preReportText.textContent = isHomeDaily
+      ? `Update ${r.name} to "${statusText}" for today? (8s to undo.)`
+      : `Report "${statusText}" for ${r.name}? (8s to undo.)`;
     const rWrap = document.getElementById('reportFloorWrap');
     const rPills = document.getElementById('reportFloorPills');
     if (rWrap && rPills) {
@@ -2161,6 +2159,26 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       });
     }
     el.preReportOverlay.className = 'overlay center open';
+  }
+
+  function requestReport(r, status, isConfirm) {
+    const bs = sideOf(r.id);
+    if (bs) {
+      if (!state.mySide) {
+        openSideModal(() => requestReport(r, status, isConfirm));
+        return;
+      }
+      if (state.mySide !== bs) {
+        toast(`${r.name} is a ${bs === 'f' ? 'female' : 'male'} dorm building. You can only report blocks in your section.`);
+        return;
+      }
+    }
+
+    const cd = cooldownMessage(r.id);
+    if (cd) { toast(cd); return; }
+
+    const isHome = state.myHomeBlock === r.id;
+    openPreReportModal(r, status, isConfirm, isHome);
   }
 
   function commitReport(r, status, isConfirm) {
@@ -2244,7 +2262,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   document.getElementById('preReportGo').addEventListener('click', () => {
     const p = state.pendingReport;
     closePreReport();
-    if (p) commitReport(p.r, p.status, p.isConfirm);
+    if (!p) return;
+    if (p.isHomeDaily) {
+      state.dailyFloor = state.reportFloor || '';
+      state.reportFloor = '';
+      commitDailyCheckin(p.r, p.status, true);
+    } else {
+      commitReport(p.r, p.status, p.isConfirm);
+    }
   });
   document.getElementById('preReportCancel').addEventListener('click', closePreReport);
   el.preReportOverlay.addEventListener('click', e => { if (e.target === el.preReportOverlay) closePreReport(); });
@@ -2318,6 +2343,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   let curSlide = 0;
   let slideTimer = null;
   function goSlide(n) {
+    if (!el.dots.length || !el.track) return;
     curSlide = (n + el.dots.length) % el.dots.length;
     el.track.style.transform = `translateX(-${curSlide * 100}%)`;
     el.dots.forEach((d, i) => {
@@ -2334,11 +2360,18 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   startSlides();
 
   const hero = document.querySelector('.hero');
-  if (getStore('aastu-visited') === '1') hero.classList.add('compact');
+  if (hero && getStore('aastu-visited') === '1') {
+    hero.classList.add('compact');
+    if (state.myHomeBlock) {
+      hero.style.display = 'none';
+      const noteDetails = document.querySelector('.note-details');
+      if (noteDetails) noteDetails.style.display = 'none';
+    }
+  }
   setStore('aastu-visited', '1');
 
   let dragX0 = 0, dragDx = 0, dragging = false;
-  hero.addEventListener('pointerdown', e => {
+  if (hero) hero.addEventListener('pointerdown', e => {
     if (e.target.closest('.dots')) return;
     dragging = true;
     dragX0 = e.clientX;
@@ -2347,7 +2380,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     clearInterval(slideTimer);
     try { hero.setPointerCapture(e.pointerId); } catch {}
   });
-  hero.addEventListener('pointermove', e => {
+  if (hero) hero.addEventListener('pointermove', e => {
     if (!dragging) return;
     dragDx = e.clientX - dragX0;
     el.track.style.transform = `translateX(calc(-${curSlide * 100}% + ${dragDx}px))`;
@@ -2362,8 +2395,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     else goSlide(curSlide);
     startSlides();
   }
-  hero.addEventListener('pointerup', endDrag);
-  hero.addEventListener('pointercancel', endDrag);
+  if (hero) { hero.addEventListener('pointerup', endDrag); hero.addEventListener('pointercancel', endDrag); }
 
   /* ---------- Dorm Side Selection & High-Friction Switch ---------- */
   function populateHomeBlockSelect() {
