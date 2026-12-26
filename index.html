@@ -919,6 +919,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   // Fresh window for active water availability is 4 hours; older reports stay visible with clear age/staleness cues
   const FRESH_WATER_WINDOW_MS = 4 * 60 * 60 * 1000;
   const STALE_WINDOW_MS = FRESH_WATER_WINDOW_MS;
+  // Reports equal to or older than 3 days reset to "No report" and are excluded from the Quick Status Strip
+  const REPORT_EXPIRY_MS = 3 * 24 * 60 * 60 * 1000;
   const UNDO_WINDOW_MS = 8 * 1000;
   const MAX_HISTORY = 30;
 
@@ -1443,6 +1445,26 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     }
 
     const ageMs = now - r.updatedAt;
+    if (ageMs >= REPORT_EXPIRY_MS) {
+      const lastLabel = r.status === 'water' ? 'Water on' : 'No water';
+      return {
+        verdict: 'unknown',
+        isExpired: true,
+        isFreshWater: false,
+        badgeText: '❔ No report',
+        lastReportText: `Last report: ${lastLabel} (${ago(r.updatedAt)})`,
+        yesCount: 0,
+        noCount: 0,
+        totalCount: 0,
+        yesPct: 0,
+        noPct: 0,
+        note: `Last report: ${lastLabel} (${ago(r.updatedAt)})`,
+        noteKind: '',
+        lastFloor: '',
+        runs: []
+      };
+    }
+
     const isFresh = ageMs <= FRESH_WATER_WINDOW_MS;
     const recent = h.filter(e => e.at >= cutoff);
 
@@ -1766,6 +1788,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
         }
       }
       const a = analyzeBlock(r);
+      if (a.isExpired || a.verdict === 'unknown') continue;
       if (state.onlyWater && a.verdict !== 'water') continue;
       if (a.verdict === 'water') {
         availableBlocks.push({ r, a });
@@ -1976,7 +1999,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     when.className = 'when';
     when.textContent = !r.updatedAt
       ? 'No reports yet'
-      : `Latest report ${ago(r.updatedAt)} · ${analysis.totalCount} ${analysis.totalCount === 1 ? 'report' : 'reports'}`;
+      : analysis.isExpired
+        ? analysis.lastReportText
+        : `Latest report ${ago(r.updatedAt)} · ${analysis.totalCount} ${analysis.totalCount === 1 ? 'report' : 'reports'}`;
     card.appendChild(when);
 
     if (r.updatedAt && analysis.totalCount > 0) {
@@ -2111,15 +2136,36 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     const checkin = getDailyCheckin();
     if (v4HeroBox) {
       v4HeroBox.classList.remove('is-water', 'is-none');
-      if (checkin) v4HeroBox.classList.add(checkin.status === 'water' ? 'is-water' : 'is-none');
+      if (checkin) {
+        v4HeroBox.classList.add(checkin.status === 'water' ? 'is-water' : 'is-none');
+      } else if (state.myHomeBlock) {
+        const homeRow = allRows().find(r => r.id === state.myHomeBlock);
+        const homeAnalysis = homeRow ? analyzeBlock(homeRow) : null;
+        if (homeAnalysis && (homeAnalysis.verdict === 'water' || homeAnalysis.verdict === 'none')) {
+          v4HeroBox.classList.add(homeAnalysis.verdict === 'water' ? 'is-water' : 'is-none');
+        }
+      }
     }
     if (v4HeroTitle && v4HeroSub) {
       if (state.myHomeBlock) {
         const bName = blockNameById(state.myHomeBlock);
-        v4HeroTitle.textContent = checkin ? `${bName} checked today` : `Report ${bName}`;
-        v4HeroSub.textContent = checkin
-          ? 'Thanks for keeping your neighbors updated.'
-          : 'One tap updates your block for everyone.';
+        const homeRow = allRows().find(r => r.id === state.myHomeBlock);
+        const homeAnalysis = homeRow ? analyzeBlock(homeRow) : null;
+        if (homeAnalysis && homeAnalysis.verdict === 'water') {
+          v4HeroTitle.textContent = `There is water in your block (${bName})`;
+          v4HeroSub.textContent = 'If it looks different now, please update it below — or check other blocks below.';
+        } else if (homeAnalysis && homeAnalysis.verdict === 'none') {
+          v4HeroTitle.textContent = `There is no water today in your block (${bName})`;
+          v4HeroSub.textContent = 'If it looks different now, please update it below — or check other blocks below.';
+        } else if (homeAnalysis && homeAnalysis.verdict === 'contested') {
+          v4HeroTitle.textContent = `Mixed reports for your block (${bName})`;
+          v4HeroSub.textContent = 'Please update it below if you just checked — or check other blocks below.';
+        } else {
+          v4HeroTitle.textContent = `No report yet for your block (${bName})`;
+          v4HeroSub.textContent = homeAnalysis && homeAnalysis.isExpired
+            ? `${homeAnalysis.lastReportText} · Update below if you checked, or see other blocks.`
+            : 'Be the first to report below — or check other blocks below.';
+        }
       } else {
         v4HeroTitle.textContent = 'Report your block first';
         v4HeroSub.textContent = 'Pick Yes or No below — takes 5 seconds.';
@@ -2216,7 +2262,17 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       const stTxt = document.createElement('span');
       stTxt.textContent = badgeState === 'water' ? '💧 Water on' : badgeState === 'none' ? 'No water' : badgeState === 'contested' ? 'Split' : 'No report';
       st.appendChild(stTxt);
-      if (badgeState === 'water' && analysis.lastFloor) {
+      if (analysis.isExpired && analysis.lastReportText) {
+        const expNote = document.createElement('span');
+        expNote.style.fontSize = '.7rem';
+        expNote.style.fontWeight = '700';
+        expNote.style.color = 'var(--muted)';
+        expNote.textContent = analysis.lastReportText;
+        st.style.flexDirection = 'column';
+        st.style.alignItems = 'flex-start';
+        st.style.gap = '2px';
+        st.appendChild(expNote);
+      } else if (badgeState === 'water' && analysis.lastFloor) {
         const flBadge = document.createElement('span');
         flBadge.className = 'v4-card-floor';
         flBadge.textContent = `Up to ${floorOrdinal(analysis.lastFloor)}`;
@@ -2873,20 +2929,20 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   }
 
   function wasDailyPromptHandledToday() {
-    const today = localDayKey();
-    if (getStore('aastu-daily-prompt-seen') === today) return true;
-    const snoozeUntil = Number(getStore('aastu-prompt-snooze-until') || 0);
-    if (snoozeUntil > Date.now()) return true;
-    const checkin = getDailyCheckin();
-    return Boolean(checkin && checkin.day === today);
+    if (getStore('aastu-first-open-prompt-shown') === '1') return true;
+    if (getStore('aastu-daily-prompt-seen')) return true;
+    if (state.myHomeBlock) return true;
+    return Boolean(getDailyCheckin());
   }
 
   function markDailyPromptSeenToday() {
+    setStore('aastu-first-open-prompt-shown', '1');
     setStore('aastu-daily-prompt-seen', localDayKey());
   }
 
   function openDailyPromptIfNeeded() {
     if (wasDailyPromptHandledToday()) return;
+    markDailyPromptSeenToday();
     const homeLabel = state.myHomeBlock ? blockNameById(state.myHomeBlock) : 'your block';
     el.dailyPromptTitle.textContent = `Is there shower water in ${homeLabel} today?`;
     el.dailyPromptDesc.textContent = state.myHomeBlock
