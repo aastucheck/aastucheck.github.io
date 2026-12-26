@@ -1042,6 +1042,63 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   const savedHome = getStore('aastu-home-block');
   if (savedHome) state.myHomeBlock = savedHome;
 
+  /* ---------- Amharic text: male / female / not chosen yet ---------- */
+  function g(male, female, neutral) {
+    return state.mySide === 'm' ? male : state.mySide === 'f' ? female : neutral;
+  }
+  function amName(name) {
+    return String(name).replace(/^Block (\d+)$/, 'ብሎክ $1');
+  }
+  function amHome() {
+    return state.myHomeBlock ? amName(blockNameById(state.myHomeBlock)) : g('ብሎክህ', 'ብሎክሽ', 'ብሎኩ');
+  }
+  function amDuration(ms) {
+    const total = Math.max(1, Math.ceil(ms / 60000));
+    const h = Math.floor(total / 60);
+    const m = total % 60;
+    if (h && m) return `${h} ሰዓት ከ${m} ደቂቃ`;
+    return h ? `${h} ሰዓት` : `${m} ደቂቃ`;
+  }
+  function amAgo(ms) {
+    const mins = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    if (mins < 1) return 'አሁን';
+    if (mins < 60) return `ከ${mins} ደቂቃ በፊት`;
+    if (mins < 1440) return `ከ${Math.floor(mins / 60)} ሰዓት በፊት`;
+    return `ከ${Math.floor(mins / 1440)} ቀን በፊት`;
+  }
+  function applyAmharic() {
+    const set = (sel, text) => { const n = document.querySelector(sel); if (n) n.textContent = text; };
+    set('#dailyPromptYes', 'አዎ፣ ውሃ አለ');
+    set('#dailyPromptNo', 'የለም፣ ውሃ የለም');
+    set('#dailyPromptDismiss', g('ዝጋና ዝም ብለህ ተመልከት', 'ዝጊና ዝም ብለሽ ተመልከቺ', 'ዝጋ'));
+    set('#sideTitle', 'የትኛው ዶርም ነው? (Female / Male)');
+    set('#sideTitle + p', 'የሴቶች፡ ብሎክ 1–8 · የወንዶች፡ ብሎክ 9–30');
+    set('#sideLook', 'ለአሁን ማየት ብቻ');
+    set('#blockPickerTitle', g('ዶርምህ የትኛው ብሎክ ነው?', 'ዶርምሽ የትኛው ብሎክ ነው?', 'የትኛው ብሎክ ነው?'));
+    set('#blockPickerDesc', g('በፍጥነት ሪፖርት ለማድረግ ብሎክህን ምረጥ።', 'በፍጥነት ሪፖርት ለማድረግ ብሎክሽን ምረጪ።', 'ብሎክ ምርጫ'));
+    set('#blockPickerCancel', g('ተው', 'ተዪ', 'ይቅር'));
+    set('#blockPickerSubmit', g('አረጋግጥ', 'አረጋግጪ', 'ማረጋገጫ'));
+    set('#changeBlockTitle', g('ብሎክህን ቀይር', 'ብሎክሽን ቀይሪ', 'ብሎክ መቀየሪያ'));
+    set('#changeBlockTitle + p', g('የምትኖርበትን ብሎክ ምረጥ።', 'የምትኖሪበትን ብሎክ ምረጪ።', 'ብሎክ ምርጫ'));
+    set('#changeBlockCancel', g('ተው', 'ተዪ', 'ይቅር'));
+    set('#changeBlockSave', g('አስቀምጥ', 'አስቀምጪ', 'ማስቀመጫ'));
+    set('#switchSideTitle', 'ዶርም መቀየር?');
+    set('#switchCancel', g('ባለበት ይቆይ', 'ባለበት ይቆይ', 'ባለበት ይቆይ'));
+    set('#switchConfirm', g('ቀይር', 'ቀይሪ', 'መቀየር'));
+    set('#switchLabel', 'ማረጋገጫ ጽሑፍ');
+    const box = document.getElementById('switchFrictionBox');
+    if (box) {
+      box.firstChild.textContent = g('ከቀየርክ በኋላ ለ24 ሰዓት መመለስ አትችልም። ለማረጋገጥ ', 'ከቀየርሽ በኋላ ለ24 ሰዓት መመለስ አትችዪም። ለማረጋገጥ ', '');
+      box.lastChild.textContent = g(' ብለህ ጻፍ።', ' ብለሽ ጻፊ።', '');
+    }
+    set('#preReportTitle', g('ሪፖርትህን አረጋግጥ', 'ሪፖርትሽን አረጋግጪ', 'ሪፖርት ማረጋገጫ'));
+    set('#preReportCancel', g('ተው', 'ተዪ', 'ይቅር'));
+    set('#preReportGo', g('ላክ', 'ላኪ', 'መላክ'));
+    const fl = document.querySelector('#reportFloorWrap .floor-label');
+    if (fl) fl.textContent = g('ውሃው እስከ ስንተኛ ፎቅ ይወጣል? (ካላወቅክ ተወው)', 'ውሃው እስከ ስንተኛ ፎቅ ይወጣል? (ካላወቅሽ ተዪው)', 'ውሃው እስከ ስንተኛ ፎቅ ይወጣል? (Optional)');
+    set('#undoButton', 'መልስ (Undo)');
+  }
+
   /* ---------- Shared Cloud Backend (Firebase Realtime Database REST + Smart Polling) ---------- */
   const VAPID_PUBLIC_KEY = 'BPlf_9mQuoI4-gdanw4ln-K-bray_ROYx2blHu_kl9hEpCsUIp4OAQ1qfsk48Zw_x197PRA2_wZ-zL2qj4_z-JM';
 
@@ -1607,29 +1664,30 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       const verdictP = document.createElement('p');
       verdictP.className = `daily-verdict ${isWater ? 'ok' : 'no'}`;
       verdictP.textContent = isWater
-        ? `✅ You reported there is water in ${bName} today`
-        : `❌ You reported there is no water in ${bName} today`;
+        ? g(`✅ ዛሬ በ${amName(bName)} ውሃ አለ ብለሃል`, `✅ ዛሬ በ${amName(bName)} ውሃ አለ ብለሻል`, `✅ ዛሬ በ${amName(bName)} ውሃ አለ`)
+        : g(`❌ ዛሬ በ${amName(bName)} ውሃ የለም ብለሃል`, `❌ ዛሬ በ${amName(bName)} ውሃ የለም ብለሻል`, `❌ ዛሬ በ${amName(bName)} ውሃ የለም`);
 
       const metaP = document.createElement('p');
       metaP.className = 'daily-meta';
       metaP.textContent = canChange
-        ? `Reported ${ago(checkin.at)} · Refreshes daily`
-        : `Reported ${ago(checkin.at)} · Change unlocks in ${formatDurationShort(remaining)} · Refreshes daily`;
+        ? `${amAgo(checkin.at)} የተላከ`
+        : `${amAgo(checkin.at)} የተላከ · ከ${amDuration(remaining)} በኋላ መቀየር ይቻላል`;
 
       left.append(verdictP, metaP);
 
       const changeBtn = document.createElement('button');
       changeBtn.type = 'button';
       changeBtn.className = 'daily-change-btn';
-      changeBtn.textContent = canChange ? 'Change' : `Change (${formatDurationShort(remaining)})`;
+      changeBtn.textContent = canChange ? g('ቀይር', 'ቀይሪ', 'መቀየር') : `${g('ቀይር', 'ቀይሪ', 'መቀየር')} (${amDuration(remaining)})`;
       changeBtn.disabled = !canChange;
       changeBtn.title = canChange
-        ? 'Update your report for today'
-        : `You can change your report after 30 minutes (${formatDurationShort(remaining)} left)`;
+        ? g('የዛሬውን ሪፖርትህን ቀይር', 'የዛሬውን ሪፖርትሽን ቀይሪ', 'የዛሬውን ሪፖርት መቀየር')
+        : `ከ${amDuration(remaining)} በኋላ መቀየር ይቻላል`;
 
       changeBtn.addEventListener('click', () => {
         if (Date.now() - checkin.at < DAILY_CHANGE_COOLDOWN_MS) {
-          toast(`You can change your answer in ${formatDurationShort(DAILY_CHANGE_COOLDOWN_MS - (Date.now() - checkin.at))}.`);
+          const wait = amDuration(DAILY_CHANGE_COOLDOWN_MS - (Date.now() - checkin.at));
+          toast(g(`ከ${wait} በኋላ መቀየር ትችላለህ።`, `ከ${wait} በኋላ መቀየር ትችያለሽ።`, `ከ${wait} በኋላ መቀየር ይቻላል።`));
           return;
         }
         const nextStatus = isWater ? 'none' : 'water';
@@ -1647,8 +1705,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     const head = document.createElement('div');
     head.className = 'daily-head';
     const title = document.createElement('p');
-    const homeLabel = state.myHomeBlock ? blockNameById(state.myHomeBlock) : 'your block';
-    title.textContent = `Is there shower water in ${homeLabel} today?`;
+    title.textContent = `ዛሬ በ${amHome()} የሻወር ውሃ አለ?`;
 
     const subTag = document.createElement('span');
     subTag.className = 'daily-sub';
@@ -1658,8 +1715,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     const hint = document.createElement('p');
     hint.className = 'daily-hint';
     hint.textContent = state.myHomeBlock
-      ? `Confirm ${homeLabel} for today.`
-      : 'Pick Yes or No, then your block.';
+      ? g('ያየኸውን ንገረን።', 'ያየሽውን ንገሪን።', 'የዛሬው ሁኔታ')
+      : g('አዎ ወይም የለም የሚለውን ምረጥ፣ ከዚያ ብሎክህን።', 'አዎ ወይም የለም የሚለውን ምረጪ፣ ከዚያ ብሎክሽን።', 'አዎ ወይም የለም፣ ከዚያ ብሎክ');
 
     const actions = document.createElement('div');
     actions.className = 'daily-actions';
@@ -1667,13 +1724,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     const yesBtn = document.createElement('button');
     yesBtn.type = 'button';
     yesBtn.className = 'quick-yes';
-    yesBtn.textContent = 'Yes, there is water';
+    yesBtn.textContent = 'አዎ፣ ውሃ አለ';
     yesBtn.addEventListener('click', () => handleDailyAnswer('water'));
 
     const noBtn = document.createElement('button');
     noBtn.type = 'button';
     noBtn.className = 'quick-no';
-    noBtn.textContent = 'No water';
+    noBtn.textContent = 'የለም፣ ውሃ የለም';
     noBtn.addEventListener('click', () => handleDailyAnswer('none'));
 
     const floorWrap = document.createElement('div');
@@ -1681,7 +1738,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     floorWrap.style.marginBottom = '10px';
     const fLbl = document.createElement('div');
     fLbl.className = 'floor-label';
-    fLbl.innerHTML = 'Pressure: reaches up to floor <span>(Optional)</span>';
+    fLbl.innerHTML = 'ውሃው እስከ ስንተኛ ፎቅ ይወጣል? <span>(Optional)</span>';
     const fPills = document.createElement('div');
     fPills.className = 'floor-pills';
     [['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['4', '4th']].forEach(([val, txt]) => {
@@ -1752,7 +1809,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
     db.putBuilding(doc, ok => {
       if (!ok) {
-        toast('Could not save your report.');
+        toast('ሪፖርቱ አልተላከም። (Not saved)');
         return;
       }
       setDailyCheckin(targetBlock.id, status);
@@ -1760,7 +1817,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       upsertRow(doc);
       render();
       showUndo(previous, doc, prevCheckin, false);
-      toast("Thanks for reporting, you're a good person 💚");
+      toast(g('ስለነገርከን እናመሰግናለን፣ ጎበዝ ነህ 💚', 'ስለነገርሽን እናመሰግናለን፣ ጎበዝ ነሽ 💚', 'ስለ ሪፖርቱ እናመሰግናለን 💚'));
     });
   }
 
@@ -1800,7 +1857,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     }
 
     if (!availableBlocks.length && !dryBlocks.length && !contestedBlocks) {
-      el.summary.textContent = 'Quiet board so far — tap your block when you check.';
+      el.summary.textContent = g('እስካሁን ሪፖርት የለም። ውሃውን ስታይ ብሎክህን ንካ።', 'እስካሁን ሪፖርት የለም። ውሃውን ስታዪ ብሎክሽን ንኪ።', 'እስካሁን ሪፖርት የለም።');
     } else {
       const parts = [];
       if (availableBlocks.length) parts.push(`💧 ${availableBlocks.length} running`);
@@ -1844,7 +1901,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
         empty.className = 'msg';
         empty.style.padding = '8px 0';
         empty.style.margin = '0';
-        empty.textContent = 'No reported blocks match your current search or filter.';
+        empty.textContent = 'በፍለጋው (Search / Filter) የተገኘ ብሎክ የለም።';
         el.spotPills.appendChild(empty);
       } else {
         el.availSpotlight.hidden = true;
@@ -2046,8 +2103,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     const tip = document.createElement('div');
     tip.className = 'tip';
     tip.textContent = otherDorm
-      ? `View only · ${bs === 'f' ? 'Female dorm building' : 'Male dorm building'}`
-      : 'Just checked this block?';
+      ? g('ማየት ብቻ ትችላለህ · የሴቶች ዶርም', 'ማየት ብቻ ትችያለሽ · የወንዶች ዶርም', 'ማየት ብቻ')
+      : g('ይህን ብሎክ አሁን አይተሃል?', 'ይህን ብሎክ አሁን አይተሻል?', 'ይህ ብሎክ አሁን ታይቷል?');
     tipRow.appendChild(tip);
 
     if (!otherDorm && r.updatedAt && (analysis.verdict === 'water' || analysis.verdict === 'none')) {
@@ -2100,7 +2157,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       blockBtn.addEventListener('click', () => openChangeBlockModal());
       el.sideLine.append(span, document.createTextNode(' · '), switchBtn, document.createTextNode(' · '), blockBtn);
     } else {
-      span.textContent = 'Select 🌸 Female (1–8) or 🛡️ Male (9–30) to report';
+      span.textContent = 'ሪፖርት ለማድረግ ዶርም ምርጫ፡ 🌸 Female (1–8) / 🛡️ Male (9–30)';
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'linkbtn';
@@ -2152,23 +2209,23 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
         const homeRow = allRows().find(r => r.id === state.myHomeBlock);
         const homeAnalysis = homeRow ? analyzeBlock(homeRow) : null;
         if (homeAnalysis && homeAnalysis.verdict === 'water') {
-          v4HeroTitle.textContent = `There is water in your block (${bName})`;
-          v4HeroSub.textContent = 'If it looks different now, please update it below — or check other blocks below.';
+          v4HeroTitle.textContent = g(`በብሎክህ (${amName(bName)}) ውሃ አለ`, `በብሎክሽ (${amName(bName)}) ውሃ አለ`, `በ${amName(bName)} ውሃ አለ`);
+          v4HeroSub.textContent = g('አሁን ከተለወጠ ከታች አስተካክል፤ ሌሎች ብሎኮችንም ማየት ትችላለህ።', 'አሁን ከተለወጠ ከታች አስተካክዪ፤ ሌሎች ብሎኮችንም ማየት ትችያለሽ።', '');
         } else if (homeAnalysis && homeAnalysis.verdict === 'none') {
-          v4HeroTitle.textContent = `There is no water today in your block (${bName})`;
-          v4HeroSub.textContent = 'If it looks different now, please update it below — or check other blocks below.';
+          v4HeroTitle.textContent = g(`ዛሬ በብሎክህ (${amName(bName)}) ውሃ የለም`, `ዛሬ በብሎክሽ (${amName(bName)}) ውሃ የለም`, `ዛሬ በ${amName(bName)} ውሃ የለም`);
+          v4HeroSub.textContent = g('አሁን ከተለወጠ ከታች አስተካክል፤ ሌሎች ብሎኮችንም ማየት ትችላለህ።', 'አሁን ከተለወጠ ከታች አስተካክዪ፤ ሌሎች ብሎኮችንም ማየት ትችያለሽ።', '');
         } else if (homeAnalysis && homeAnalysis.verdict === 'contested') {
-          v4HeroTitle.textContent = `Mixed reports for your block (${bName})`;
-          v4HeroSub.textContent = 'Please update it below if you just checked — or check other blocks below.';
+          v4HeroTitle.textContent = g(`ስለ ብሎክህ (${amName(bName)}) የተለያየ ሪፖርት አለ`, `ስለ ብሎክሽ (${amName(bName)}) የተለያየ ሪፖርት አለ`, `ስለ ${amName(bName)} የተለያየ ሪፖርት አለ`);
+          v4HeroSub.textContent = g('አሁን አይተህ ከሆነ ከታች ንገረን።', 'አሁን አይተሽ ከሆነ ከታች ንገሪን።', '');
         } else {
-          v4HeroTitle.textContent = `No report yet for your block (${bName})`;
+          v4HeroTitle.textContent = g(`ስለ ብሎክህ (${amName(bName)}) እስካሁን ሪፖርት የለም`, `ስለ ብሎክሽ (${amName(bName)}) እስካሁን ሪፖርት የለም`, `ስለ ${amName(bName)} ሪፖርት የለም`);
           v4HeroSub.textContent = homeAnalysis && homeAnalysis.isExpired
-            ? `${homeAnalysis.lastReportText} · Update below if you checked, or see other blocks.`
-            : 'Be the first to report below — or check other blocks below.';
+            ? `${homeAnalysis.lastReportText} · ${g('አይተህ ከሆነ ከታች ንገረን።', 'አይተሽ ከሆነ ከታች ንገሪን።', '')}`
+            : g('መጀመሪያ የምትናገረው አንተ ሁን።', 'መጀመሪያ የምትናገሪው አንቺ ሁኚ።', '');
         }
       } else {
-        v4HeroTitle.textContent = 'Report your block first';
-        v4HeroSub.textContent = 'Pick Yes or No below — takes 5 seconds.';
+        v4HeroTitle.textContent = g('መጀመሪያ ስለ ብሎክህ ንገረን', 'መጀመሪያ ስለ ብሎክሽ ንገሪን', 'የብሎክ ሪፖርት');
+        v4HeroSub.textContent = g('ከታች አዎ ወይም የለም ምረጥ፤ 5 ሰከንድ ብቻ።', 'ከታች አዎ ወይም የለም ምረጪ፤ 5 ሰከንድ ብቻ።', 'አዎ ወይም የለም፤ 5 ሰከንድ ብቻ።');
       }
     }
   }
@@ -2188,6 +2245,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
   /* ---------- Rendering ---------- */
   function render() {
+    applyAmharic();
     syncV4Header();
     renderDailyCard();
     el.list.textContent = '';
@@ -2229,7 +2287,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     if (!shown.length) {
       const nf = document.createElement('p');
       nf.className = 'msg';
-      nf.textContent = state.onlyWater ? 'No block matches. Try turning off Has water.' : 'No block matches that search.';
+      nf.textContent = state.onlyWater ? g('ብሎክ አልተገኘም። “Water only”ን አጥፋ።', 'ብሎክ አልተገኘም። “Water only”ን አጥፊ።', 'ብሎክ አልተገኘም።') : 'ብሎክ አልተገኘም።';
       el.list.appendChild(nf);
       return;
     }
@@ -2313,7 +2371,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     if (checkin && checkin.blockId === id) {
       const rem = DAILY_CHANGE_COOLDOWN_MS - (Date.now() - checkin.at);
       if (rem > 0) {
-        return `You already reported ${blockNameById(id)} today. You can change your answer in ${formatDurationShort(rem)}.`;
+        return g(`ዛሬ ስለ ${amName(blockNameById(id))} ነግረኸናል። ከ${amDuration(rem)} በኋላ መቀየር ትችላለህ።`, `ዛሬ ስለ ${amName(blockNameById(id))} ነግረሽናል። ከ${amDuration(rem)} በኋላ መቀየር ትችያለሽ።`, `ከ${amDuration(rem)} በኋላ መቀየር ይቻላል።`);
       }
       return '';
     }
@@ -2324,7 +2382,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       const parsed = JSON.parse(raw);
       const remaining = OTHER_BLOCK_COOLDOWN_MS - (Date.now() - parsed.at);
       if (remaining > 0) {
-        return `You already voted on ${blockNameById(id)} recently. Next vote opens in ${formatDurationShort(remaining)}.`;
+        return g(`ስለ ${amName(blockNameById(id))} በቅርቡ ነግረኸናል። ከ${amDuration(remaining)} በኋላ ድጋሚ ሞክር።`, `ስለ ${amName(blockNameById(id))} በቅርቡ ነግረሽናል። ከ${amDuration(remaining)} በኋላ ድጋሚ ሞክሪ።`, `ከ${amDuration(remaining)} በኋላ ድጋሚ።`);
       }
     } catch {}
     return '';
@@ -2345,10 +2403,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   function openPreReportModal(r, status, isConfirm = false, isHomeDaily = false) {
     state.pendingReport = { r, status, isConfirm, isHomeDaily };
     state.reportFloor = '';
-    const statusText = status === 'water' ? 'Shower available' : 'No shower';
+    const amStatus = status === 'water' ? 'ውሃ አለ' : 'ውሃ የለም';
     el.preReportText.textContent = isHomeDaily
-      ? `Update ${r.name} to "${statusText}" for today? (8s to undo.)`
-      : `Report "${statusText}" for ${r.name}? (8s to undo.)`;
+      ? `የ${amName(r.name)}ን የዛሬ ሪፖርት ወደ “${amStatus}” ${g('ትቀይራለህ', 'ትቀይሪያለሽ', 'ይቀየር')}? (ከተላከ በኋላ ለመመለስ 8 ሰከንድ አለ)`
+      : `ስለ ${amName(r.name)} “${amStatus}” ተብሎ ይላክ? (ከተላከ በኋላ ለመመለስ 8 ሰከንድ አለ)`;
     const rWrap = document.getElementById('reportFloorWrap');
     const rPills = document.getElementById('reportFloorPills');
     if (rWrap && rPills) {
@@ -2378,7 +2436,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
         return;
       }
       if (state.mySide !== bs) {
-        toast(`${r.name} is a ${bs === 'f' ? 'female' : 'male'} dorm building. You can only report blocks in your section.`);
+        const whose = bs === 'f' ? 'የሴቶች' : 'የወንዶች';
+        toast(g(`${amName(r.name)} ${whose} ዶርም ነው። ሪፖርት ማድረግ የምትችለው ስለ ወንዶች ብሎክ ብቻ ነው።`, `${amName(r.name)} ${whose} ዶርም ነው። ሪፖርት ማድረግ የምትችዪው ስለ ሴቶች ብሎክ ብቻ ነው።`, ''));
         return;
       }
     }
@@ -2407,14 +2466,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
     db.putBuilding(doc, ok => {
       if (!ok) {
-        toast('Could not save your report.');
+        toast('ሪፖርቱ አልተላከም። (Not saved)');
         return;
       }
       markReported(r.id, status);
       upsertRow(doc);
       render();
       showUndo(previous, doc, null, isConfirm);
-      toast("Thanks for reporting, you're a good person 💚");
+      toast(g('ስለነገርከን እናመሰግናለን፣ ጎበዝ ነህ 💚', 'ስለነገርሽን እናመሰግናለን፣ ጎበዝ ነሽ 💚', 'ስለ ሪፖርቱ እናመሰግናለን 💚'));
     });
   }
 
@@ -2427,7 +2486,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     function tick() {
       if (!state.undoState) return;
       const left = Math.max(0, Math.ceil((expires - Date.now()) / 1000));
-      el.undoText.textContent = `Saved ${current.name} · ${left}s left to undo`;
+      el.undoText.textContent = `ስለ ${amName(current.name)} ተልኳል · ለመመለስ ${left} ሰከንድ`;
       if (left <= 0) {
         state.undoState = null;
         el.undoBar.className = 'undo-bar';
@@ -2443,7 +2502,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     const { previous, current, prevDailyCheckin, hadDailyCheckin } = state.undoState;
     db.putBuilding(previous, ok => {
       if (!ok) {
-        toast('Could not undo.');
+        toast('መመለስ አልተቻለም።');
         return;
       }
       delStore(`aastu-mine-${current.id}`);
@@ -2459,7 +2518,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       clearTimeout(state.undoTimer);
       el.undoBar.className = 'undo-bar';
       render();
-      toast('Report undone.');
+      toast('ሪፖርቱ ተመልሷል (ተሰርዟል)።');
     });
   });
 
@@ -2608,7 +2667,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
   /* ---------- Dorm Side Selection & High-Friction Switch ---------- */
   function populateHomeBlockSelect() {
-    el.homeBlockSelect.innerHTML = '<option value="">Choose later</option>';
+    el.homeBlockSelect.innerHTML = '<option value="">በኋላ እመርጣለሁ</option>';
     const fGroup = document.createElement('optgroup');
     fGroup.label = '🌸 Female Dorms (Blocks 1–8)';
     const mGroup = document.createElement('optgroup');
@@ -2699,8 +2758,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     const phrase = `SWITCH TO ${targetName}`;
     const hoursLeft = getSwitchCooldownHoursLeft();
 
-    el.switchSideDesc.textContent =
-      `You are currently set to ${sideRange(state.mySide)}. Only switch if you picked the wrong dorm section by mistake.`;
+    applyAmharic();
+    el.switchSideDesc.textContent = g(
+      'አሁን የወንዶች ዶርም (9–30) ላይ ነህ። በስህተት መርጠህ ከሆነ ብቻ ቀይር።',
+      'አሁን የሴቶች ዶርም (1–8) ላይ ነሽ። በስህተት መርጠሽ ከሆነ ብቻ ቀይሪ።', '');
     el.switchPhrase.textContent = phrase;
     el.switchInput.value = '';
     el.switchErr.textContent = '';
@@ -2708,7 +2769,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     if (hoursLeft > 0) {
       el.switchInput.disabled = true;
       el.switchConfirm.disabled = true;
-      el.switchErr.textContent = `You already switched sections recently. You can switch again in ${hoursLeft} ${hoursLeft === 1 ? 'hour' : 'hours'}.`;
+      el.switchErr.textContent = g(`በቅርቡ ዶርም ቀይረሃል። ከ${hoursLeft} ሰዓት በኋላ መቀየር ትችላለህ።`, `በቅርቡ ዶርም ቀይረሻል። ከ${hoursLeft} ሰዓት በኋላ መቀየር ትችያለሽ።`, '');
     } else {
       el.switchInput.disabled = false;
       el.switchConfirm.disabled = true;
@@ -2787,7 +2848,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
   /* ---------- Home Block Picker ---------- */
   function populateBlockPicker() {
-    el.blockPicker.innerHTML = '<option value="">Choose your block</option>';
+    el.blockPicker.innerHTML = '<option value="">ብሎክ (Block)</option>';
     const eligible = allRows().filter(r => {
       const bs = sideOf(r.id);
       return !bs || bs === state.mySide;
@@ -2806,8 +2867,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   function openBlockPicker() {
     populateBlockPicker();
     el.blockPickerErr.textContent = '';
-    const answerText = state.quickStatus === 'water' ? 'Yes, there is water' : 'No water';
-    el.blockPickerDesc.textContent = `Reporting "${answerText}". Pick your dorm block — we’ll remember it for future check-ins.`;
+    const am = state.quickStatus === 'water' ? 'ውሃ አለ' : 'ውሃ የለም';
+    el.blockPickerDesc.textContent = g(`“${am}” ልትል ነው። ብሎክህን ምረጥ፤ ለሚቀጥለው እናስታውሰዋለን።`, `“${am}” ልትዪ ነው። ብሎክሽን ምረጪ፤ ለሚቀጥለው እናስታውሰዋለን።`, `“${am}”፦ ብሎክ ምርጫ`);
     el.blockPickerSubmit.textContent = `Confirm (${state.quickStatus === 'water' ? 'Yes' : 'No'})`;
     el.blockPickerOverlay.className = 'overlay center open';
   }
@@ -2822,17 +2883,17 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     ev.preventDefault();
     const id = el.blockPicker.value;
     if (!id) {
-      el.blockPickerErr.textContent = 'Please select your block.';
+      el.blockPickerErr.textContent = g('እባክህ ብሎክህን ምረጥ።', 'እባክሽ ብሎክሽን ምረጪ።', 'ብሎክ አልተመረጠም።');
       return;
     }
     const bs = sideOf(id);
     if (bs && bs !== state.mySide) {
-      el.blockPickerErr.textContent = 'Select a block in your dorm section.';
+      el.blockPickerErr.textContent = g('ከወንዶች ዶርም ብሎክ ምረጥ።', 'ከሴቶች ዶርም ብሎክ ምረጪ።', '');
       return;
     }
     const target = allRows().find(r => r.id === id);
     if (!target) {
-      el.blockPickerErr.textContent = 'That block is not available.';
+      el.blockPickerErr.textContent = 'ይህ ብሎክ አይገኝም።';
       return;
     }
     closeBlockPicker();
@@ -2943,11 +3004,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   function openDailyPromptIfNeeded() {
     if (wasDailyPromptHandledToday()) return;
     markDailyPromptSeenToday();
-    const homeLabel = state.myHomeBlock ? blockNameById(state.myHomeBlock) : 'your block';
-    el.dailyPromptTitle.textContent = `Is there shower water in ${homeLabel} today?`;
-    el.dailyPromptDesc.textContent = state.myHomeBlock
-      ? `Optional quick report if you just checked ${homeLabel} — or close to browse.`
-      : 'Optional quick report if you just checked a shower — or close to browse.';
+    applyAmharic();
+    el.dailyPromptTitle.textContent = `ዛሬ በ${amHome()} የሻወር ውሃ አለ?`;
+    el.dailyPromptDesc.textContent = g('አሁን አይተህ ከሆነ ንገረን፤ ካልሆነ ዝጋው።', 'አሁን አይተሽ ከሆነ ንገሪን፤ ካልሆነ ዝጊው።', 'ግዴታ አይደለም። ውሃውን ያየ ብቻ ይመልስ።');
     el.dailyPromptOverlay.className = 'overlay center open';
   }
 
@@ -3023,8 +3082,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
           if (!bs || !state.mySide || state.mySide === bs) {
             state.pendingReport = { r: targetRow, status, isConfirm: false };
             state.reportFloor = '';
-            const statusText = status === 'water' ? 'Shower available' : 'No shower';
-            el.preReportText.textContent = `Report "${statusText}" for ${targetRow.name}? (8s to undo.)`;
+            el.preReportText.textContent = `ስለ ${amName(targetRow.name)} “${status === 'water' ? 'ውሃ አለ' : 'ውሃ የለም'}” ተብሎ ይላክ? (ከተላከ በኋላ ለመመለስ 8 ሰከንድ አለ)`;
             const rWrap = document.getElementById('reportFloorWrap');
             const rPills = document.getElementById('reportFloorPills');
             if (rWrap && rPills) {
@@ -3054,7 +3112,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
           setStore('aastu-evening-ping-day', localDayKey());
           try {
             const n = new Notification('AASTU Water Check', {
-              body: `Is there water in ${blockNameById(state.myHomeBlock)}?`,
+              body: `በ${amHome()} ውሃ አለ?`,
               tag: 'aastu-evening-check',
               renotify: false
             });
