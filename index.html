@@ -304,6 +304,8 @@ form button{flex:0 0 auto;background:var(--btn);border-color:var(--btn);color:va
 .daily-card.confirmed-none{
   background:var(--no-card);border-color:var(--no-border);
 }
+.daily-past{margin:4px 0;color:#c62828;font-weight:700;font-size:.9rem}
+@media (prefers-color-scheme:dark){.daily-past{color:#ff8a80}}
 .daily-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}
 .daily-head p{margin:0;font-weight:800;font-size:1.06rem}
 .daily-sub{font-size:.78rem;color:var(--muted);font-weight:700;white-space:nowrap}
@@ -1711,8 +1713,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   function renderDailyCard() {
     const checkin = getDailyCheckin();
     el.dailyCard.textContent = '';
+    // water came back after the person said there was none
+    const row0 = checkin && allRows().find(r => r.id === checkin.blockId);
+    const back = !!checkin && checkin.status !== 'water' && !!row0 && analyzeBlock(row0).verdict === 'water';
     el.dailyCard.className = 'daily-card' +
-      (checkin ? (checkin.status === 'water' ? ' confirmed-water' : ' confirmed-none') : '');
+      (checkin ? (checkin.status === 'water' || back ? ' confirmed-water' : ' confirmed-none') : '');
 
     if (checkin) {
       const bName = blockNameById(checkin.blockId);
@@ -1737,7 +1742,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
         ? `${amAgo(checkin.at)} የተላከ`
         : `${amAgo(checkin.at)} የተላከ · ከ${amDuration(remaining)} በኋላ መቀየር ይቻላል`;
 
-      left.append(verdictP, metaP);
+      if (back) {
+        const past = document.createElement('p');
+        past.className = 'daily-past';
+        past.textContent = g('ቀደም ብለህ “ውሃ የለም” ብለህ ነበር', 'ቀደም ብለሽ “ውሃ የለም” ብለሽ ነበር', 'ቀደም ያለው ሪፖርት፦ ውሃ የለም');
+        verdictP.className = 'daily-verdict ok';
+        verdictP.textContent = `✅ አሁን በ${amName(bName)} ውሃ አለ`;
+        left.append(verdictP, past, metaP);
+      } else left.append(verdictP, metaP);
 
       const changeBtn = document.createElement('button');
       changeBtn.type = 'button';
@@ -3328,6 +3340,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 #examSend[hidden]{display:none}#tab-exam summary{font-weight:700}#tab-exam details a{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none}
 #tab-exam summary{display:flex;align-items:center;gap:10px;cursor:pointer}#tab-exam summary small{margin-left:auto;opacity:.7;white-space:nowrap}
 .xic{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-size:20px}
+.xdl{margin-left:auto;flex:none;min-width:64px;text-align:center;padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:13px}
 .xtag{flex:none;width:44px;text-align:center;padding:4px 0;border-radius:8px;font-size:12px;color:#fff;background:#1565c0}.xtag.Final{background:#c62828}.xtag.Test{background:#2e7d32}</style>
 <nav id="tabbar"><button data-t="water">💧<span>Water</span></button><button data-t="cafe">🍽️<span>Cafe prices</span></button><button data-t="exam">📝<span>Past exams</span></button></nav>
 <style>
@@ -3900,6 +3913,45 @@ const EXAMS=[ // one line per file, for example:
 ];
 const $=id=>document.getElementById(id);
 const ICONS={"Mathematics for Natural Science":"➗","Physics":"⚛️","Applied Mathematics I":"📐","Applied Mathematics II":"📈","Communicative English":"🔤","Logic and Critical Thinking":"🧠","General Psychology":"💭","Geography of Ethiopia and the Horn":"🌍","Emerging Technology":"🤖","Entrepreneurship":"💡","Global Trends":"🌐","Economics":"💰","History of Ethiopia and the Horn":"🏛️","Mechanics":"⚙️","Probability and Statistics":"🎲"};
+const partial=new Map(); // unfinished downloads, so a retry continues where it stopped
+async function saved(url){try{return await (await caches.open("aastu-exams")).match(url)}catch(e){return null}}
+function examButton(a,file){
+  let url=file;try{url=new URL(file,location.href).href}catch(e){}
+  const btn=el("strong","⬇ አውርድ");
+  btn.className="xdl";a.append(btn);
+  let busy=false;
+  saved(url).then(r=>{if(r)btn.textContent="📂 ክፈት"});
+  a.onclick=async ev=>{
+    ev.preventDefault();
+    if(busy)return;
+    const hit=await saved(url);
+    if(hit){ // copy from the phone, no data used
+      const u=URL.createObjectURL(await hit.blob()),link=el("a");
+      link.href=u;link.download=file.split("/").pop();document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(u),60000);return;
+    }
+    busy=true;btn.textContent="0%";
+    let p=partial.get(url)||{chunks:[],got:0,total:0};
+    try{
+      const res=await fetch(url,p.got?{headers:{Range:"bytes="+p.got+"-"}}:{});
+      if(!res.ok)throw new Error(res.status);
+      if(res.status!==206)p={chunks:[],got:0,total:Number(res.headers.get("content-length"))||0};
+      partial.set(url,p);
+      const reader=res.body.getReader();
+      for(;;){
+        const {done,value}=await reader.read();
+        if(done)break;
+        p.chunks.push(value);p.got+=value.length;
+        btn.textContent=p.total?Math.min(99,Math.round(p.got/p.total*100))+"%":Math.round(p.got/1024)+" KB";
+      }
+      const blob=new Blob(p.chunks,{type:"application/pdf"});
+      partial.delete(url);
+      try{await (await caches.open("aastu-exams")).put(url,new Response(blob,{headers:{"Content-Type":"application/pdf"}}));btn.textContent="📂 ክፈት"}
+      catch(e){const u=URL.createObjectURL(blob);btn.textContent="📂 ክፈት";a.onclick=null;a.href=u;a.download=file.split("/").pop()}
+    }catch(e){console.error(e);btn.textContent="🔁 ቀጥል"}
+    busy=false;
+  };
+}
 function el(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e}
 function show(){
   const q=$("examQ").value.trim().toLowerCase(),t=$("examT").value,list=$("examList");
@@ -3919,7 +3971,7 @@ function show(){
       files.forEach((x,i)=>{const a=el("a"),tag=el("b",x.type),uni=(x.file.match(/\((ASTU|WcU)\)/)||[])[1];
         tag.className="xtag "+x.type;
         a.append(tag,el("span",["#"+(i+1),x.year,"Sem "+x.sem,uni,x.answers?"✅ Answers":"",x.size].filter(Boolean).join(" · ")));
-        a.href=x.file;a.target="_blank";d.append(a)});
+        a.href=x.file;d.append(a);examButton(a,x.file)});
       list.append(d);
     });
   });
@@ -3933,6 +3985,8 @@ function sendLabel(){
 }
 document.addEventListener("click",sendLabel);sendLabel();
 })();
+</script>
+<script>
 /* ===== BOTTOM BAR ===== */
 (()=>{
 function open(t){
@@ -3946,6 +4000,44 @@ function open(t){
 document.getElementById("skel").remove();
 document.querySelectorAll("#tabbar button").forEach(b=>b.onclick=()=>open(b.dataset.t));
 open(/^#(cafe|dish)-/.test(location.hash)?"cafe":"water");
+})();
+</script>
+<button type="button" id="helpBtn" aria-label="እንዴት ይሰራል?">❓ እንዴት?</button>
+<div id="help" hidden><div id="helpCard" role="dialog" aria-modal="true"></div></div>
+<style>#helpBtn{position:fixed;right:10px;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:16;border:0;border-radius:20px;padding:9px 14px;background:#0b6bd3;color:#fff;font-weight:700;box-shadow:0 2px 8px #0006}
+#help{position:fixed;inset:0;z-index:60;background:#000a;display:grid;place-items:center;padding:16px}#help[hidden]{display:none}
+#helpCard{width:100%;max-width:360px;background:#fff;color:#14202e;border-radius:18px;padding:18px;text-align:center}
+#helpCard .pic{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;background:#eef3f9;border-radius:14px;padding:22px 8px;font-size:24px}
+#helpCard .pic span{background:#fff;border:2px solid #cfdbe8;border-radius:12px;padding:8px 10px;font-size:15px;font-weight:700}#helpCard .pic span.hi{background:#0b6bd3;border-color:#0b6bd3;color:#fff}
+#helpCard h3{margin:12px 0 4px}#helpCard p{margin:0 0 12px;line-height:1.6}
+#helpCard button{border:1px solid #cfdbe8;border-radius:10px;padding:10px 14px;margin:4px;background:#fff;color:#14202e;font-weight:700}#helpCard button.go{background:#0b6bd3;border-color:#0b6bd3;color:#fff}</style>
+<script>
+(()=>{
+/* [picture buttons (* = highlighted), title, male, female, not chosen] */
+const STEPS=[
+ ["*💧 Water|🍽️ Cafe prices|📝 Past exams","ከታች ያሉት ሦስት ምርጫዎች","የምትፈልገውን ለመክፈት ከታች ንካ።","የምትፈልጊውን ለመክፈት ከታች ንኪ።","ለመክፈት ከታች ያለውን መንካት።"],
+ ["*አዎ፣ ውሃ አለ|የለም፣ ውሃ የለም","💧 ውሃ አለ?","ሻወር አይተህ ከሆነ አዎ ወይም የለም ንካ። ከተሳሳትክ በ8 ሰከንድ ውስጥ መመለስ ትችላለህ።","ሻወር አይተሽ ከሆነ አዎ ወይም የለም ንኪ። ከተሳሳትሽ በ8 ሰከንድ ውስጥ መመለስ ትችያለሽ።","አዎ ወይም የለም። ስህተት ካለ በ8 ሰከንድ ውስጥ መመለስ ይቻላል።"],
+ ["☕ KK-GREEN|*☕ KK-YELLOW|☕ SEWSABI","🍽️ የካፌ ዋጋ","ካፌ ምረጥና ዋጋውን እይ። ርካሹ መጀመሪያ ይመጣል።","ካፌ ምረጪና ዋጋውን እዪ። ርካሹ መጀመሪያ ይመጣል።","ካፌ ሲመረጥ ዋጋዎች ይታያሉ። ርካሹ መጀመሪያ ነው።"],
+ ["🍳 ምግብ|➡️|*አስተያየት","⭐ አስተያየት","ከበላህ በኋላ አስተያየት ንካና ስሜትህን ምረጥ።","ከበላሽ በኋላ አስተያየት ንኪና ስሜትሽን ምረጪ።","ከምግብ በኋላ አስተያየት መስጠት ይቻላል።"],
+ ["*⬇ አውርድ|45%|📂 ክፈት","📝 የድሮ ፈተናዎች","ኮርሱን ንካ፣ ከዚያ አውርድ። 100% ሲሆን ክፈትን ንካ። ከተቋረጠ 🔁 ቀጥል ንካ።","ኮርሱን ንኪ፣ ከዚያ አውርጂ። 100% ሲሆን ክፈትን ንኪ። ከተቋረጠ 🔁 ቀጥል ንኪ።","ኮርስ፣ ከዚያ አውርድ። ሲያልቅ ክፈት። ከተቋረጠ 🔁 ቀጥል።"],
+ ["⋮|➡️|Open in Chrome|➡️|*Install","📲 ስልክ ላይ መጫን","በChrome ክፈትና Install ንካ።","በChrome ክፈቺና Install ንኪ።","በChrome ከፍቶ Install መንካት።"]
+];
+const $=id=>document.getElementById(id);let n=0;
+function btn(text,fn,cls){const b=document.createElement("button");b.type="button";b.textContent=text;b.className=cls||"";b.onclick=fn;return b}
+function show(){
+  let side="";try{side=localStorage.getItem("aastu-side")}catch(e){}
+  const st=STEPS[n],card=$("helpCard"),pic=document.createElement("div"),h=document.createElement("h3"),p=document.createElement("p"),nav=document.createElement("div");
+  pic.className="pic";
+  st[0].split("|").forEach(t=>{const x=document.createElement("span");x.textContent=t.replace("*","");if(t[0]==="*")x.className="hi";pic.append(x)});
+  h.textContent=st[1];p.textContent=st[side==="m"?2:side==="f"?3:4];
+  const last=n===STEPS.length-1;
+  if(n)nav.append(btn("←",()=>{n--;show()}));
+  nav.append(btn("ዝጋ",()=>{$("help").hidden=true}));
+  if(!last)nav.append(btn("ቀጣይ →",()=>{n++;show()},"go"));
+  const count=document.createElement("small");count.textContent=(n+1)+" / "+STEPS.length;
+  card.replaceChildren(pic,h,p,nav,count);
+}
+$("helpBtn").onclick=()=>{n=0;show();$("help").hidden=false};
 })();
 </script>
 </body>
