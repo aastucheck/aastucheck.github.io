@@ -1,5 +1,5 @@
 /* AASTU Water Check — Service Worker (Offline Shell + Web Push) */
-const CACHE_NAME = 'aastu-app-v5';
+const CACHE_NAME = 'aastu-app-v6';
 const EXAM_CACHE = 'aastu-exams';
 const SHELL = ['./index.html', './manifest.webmanifest', './icon-192.png'];
 
@@ -21,6 +21,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   const isExam = url.pathname.endsWith('.pdf');
   const isPage = !isExam && req.mode === 'navigate';
+  if (isExam) { e.respondWith(caches.match(req).then((hit) => hit || fetch(req))); return; }
   const key = isPage ? './index.html' : req;
   e.respondWith(caches.open(isExam ? EXAM_CACHE : CACHE_NAME).then(async (cache) => {
     const cached = await cache.match(key);
