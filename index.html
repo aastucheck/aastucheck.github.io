@@ -1,5 +1,56 @@
 <!DOCTYPE html>
 <html lang="en">
+<!--
+=========================== SETUP (free, no credit card) ===========================
+This is one file: index.html. Menus and prices live inside it (MENUS near the bottom).
+Only people who can edit your GitHub repo can change prices or dishes. There is no admin page to hack.
+Reviews are stored in Firebase (free Spark plan). Visitors can only add their own review.
+
+1) GITHUB PAGES
+   - Create a public repo, upload this file as index.html.
+   - Settings > Pages > Deploy from branch > main > / (root). Your site is https://USERNAME.github.io/REPO/
+   - Optional photos: make a folder images/ and add misir.jpg, tibs.jpg, ertb.jpg ... (name = dish id in DISHES).
+
+2) FIREBASE
+   - console.firebase.google.com > Add project (turn Google Analytics off).
+   - Build > Firestore Database > Create database > production mode.
+   - Build > Authentication > Get started > turn on "Google" (and "Anonymous" only if you use AUTH_MODE "anonymous").
+   - Authentication > Settings > Authorized domains > add USERNAME.github.io
+   - Project settings > Your apps > Web (</>) > register app > copy the firebaseConfig values into FIREBASE_CONFIG in the SETTINGS block.
+   - Firestore > Rules > paste the rules below > Publish.
+
+3) BEFORE YOU SHARE: set DEMO=false and fill MENUS with real prices.
+
+FIRESTORE RULES (copy everything between the lines):
+-----------------------------------------------------------------------
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /reviews/{id} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && id == request.auth.uid + '_' + request.resource.data.k
+        && request.resource.data.keys().hasOnly(['uid','k','f','level','tags','ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.k is string && request.resource.data.k.size() < 100
+        && request.resource.data.f is string && request.resource.data.f.size() < 40
+        && request.resource.data.level is int
+        && request.resource.data.level >= 1 && request.resource.data.level <= 5
+        && request.resource.data.tags is list && request.resource.data.tags.size() <= 5
+        && request.resource.data.ts == request.time;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+  }
+}
+-----------------------------------------------------------------------
+To accept only university accounts, also add this line before the closing semicolon of the
+create/update condition:  && request.auth.token.email_verified == true
+&& request.auth.token.email.matches('.*@YOURUNI[.]edu[.]et')   and set UNI_EMAIL_DOMAIN above.
+
+MODERATION: to remove a fake review, open Firebase console > Firestore > reviews > delete the document.
+Google sign-in is what stops one person from rating the same dish many times.
+=====================================================================================
+-->
 <head>
 <meta charset="utf-8">
 <title>AASTU Water Check — Student Dorm Shower Tracker</title>
@@ -677,6 +728,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 </style>
 </head>
 <body>
+<div id="skel" aria-hidden="true"><i></i><i style="height:180px"></i><i></i><i></i></div>
+<style>#skel{position:fixed;inset:0;z-index:100;background:var(--bg,#f4f7fa);padding:16px;animation:gone 0s 8s forwards}#skel i{display:block;height:64px;border-radius:14px;margin-bottom:12px;background:#8883}@keyframes gone{to{visibility:hidden}}</style>
+<div id="tab-water">
 <main>
   <header class="v4-top">
     <div class="v4-brand">💧 AASTU Check</div>
@@ -1241,7 +1295,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
     function getAllBuildings(cb, opts = {}) {
       const backgroundOnly = Boolean(opts && opts.backgroundOnly);
-      syncPushSubscription();
+      try {
+        const mark = String(state.myHomeBlock) + new Date().toDateString();
+        if (localStorage.getItem('aastu-push-mark') !== mark) { localStorage.setItem('aastu-push-mark', mark); syncPushSubscription(); }
+      } catch {}
       if (hasFirebaseConfig()) {
         if (!backgroundOnly) {
           readLocalBuildings(localItems => {
@@ -1252,7 +1309,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
             }
           });
         }
-        fetch(`${getFbBaseUrl()}/buildings.json`, { cache: 'no-store' })
+        readLocalBuildings(cached => {
+        let since = 0, full = 0;
+        try { since = Number(localStorage.getItem('aastu-since')) || 0; full = Number(localStorage.getItem('aastu-full')) || 0; } catch {}
+        let delta = cached.length > 0 && since > 0 && Date.now() - full < 1800000;
+        const url = `${getFbBaseUrl()}/buildings.json`;
+        const get = u => fetch(u, { cache: 'no-store' });
+        (delta ? get(`${url}?orderBy="updatedAt"&startAt=${since - 600000}`).then(r => { if (r.ok) return r; delta = false; return get(url); }) : get(url))
           .then(async r => {
             if (!r.ok) {
               const detail = await r.text().catch(() => '');
@@ -1273,13 +1336,21 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
             } else {
               mem.buildings = normalized.slice();
             }
-            cb(normalized);
+            const byId = new Map((delta ? cached : []).map(x => [x.id, x]));
+            normalized.forEach(x => byId.set(x.id, x));
+            const all = [...byId.values()];
+            try {
+              localStorage.setItem('aastu-since', String(Math.min(Date.now(), Math.max(0, ...all.map(x => Number(x.updatedAt) || 0)))));
+              if (!delta) localStorage.setItem('aastu-full', String(Date.now()));
+            } catch {}
+            cb(all);
           })
           .catch(err => {
             state.syncError = err && err.message ? err.message : 'Network error';
             state.syncing = false;
             readLocalBuildings(localItems => cb(localItems));
           });
+        });
         return;
       }
       state.syncing = false;
@@ -2954,7 +3025,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   }, 60000);
 
   function syncFromCloud() {
-    if (!hasFirebaseConfig() || document.hidden) return;
+    if (!hasFirebaseConfig() || document.hidden || !navigator.onLine || document.getElementById('tab-water').hidden) return;
     db.getAllBuildings(items => {
       state.rows = items.map(x => normBuilding(x, x.id));
       render();
@@ -3170,7 +3241,15 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   const isSafari = /safari/i.test(navigator.userAgent) && !/crios|fxios|edgios|opios/i.test(navigator.userAgent);
 
   function showInstallBanner() {
-    if (!isStandalone && installBanner) installBanner.hidden = false;
+    if (isStandalone || !installBanner || !installBtn) return;
+    let side = ''; try { side = localStorage.getItem('aastu-side'); } catch {}
+    const msg = document.createElement('p');
+    msg.className = 'install-banner-title';
+    msg.textContent = side === 'm' ? 'አፑን ስልክህ ላይ ጫን' : side === 'f' ? 'አፑን ስልክሽ ላይ ጫኚ' : 'አፑን ስልክ ላይ ለመጫን';
+    installBtn.hidden = false;
+    installBtn.textContent = 'Install';
+    installBanner.replaceChildren(msg, installBtn);
+    installBanner.hidden = false;
   }
   function hideInstallBanner() {
     if (installBanner) installBanner.hidden = true;
@@ -3223,6 +3302,515 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       if (e.target === iosOverlay) iosOverlay.className = 'overlay center';
     });
   }
+})();
+</script>
+</div>
+
+<div id="tab-cafe" hidden></div>
+<div id="tab-exam" hidden style="max-width:640px;margin:0 auto;padding:16px">
+  <h2>Past exams</h2>
+  <input id="examQ" type="search" placeholder="Search course">
+  <select id="examT"><option value="">All types</option><option>Mid</option><option>Final</option><option>Test</option></select>
+  <div id="examList"></div>
+  <a id="examSend" hidden target="_blank" rel="noopener">📤 ፈተና መላኪያ (Send us an exam)</a>
+</div>
+<style>#tab-exam input,#tab-exam select,#tab-exam details,#examSend{display:block;box-sizing:border-box;width:100%;padding:12px;margin:8px 0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font-size:16px}
+#examSend[hidden]{display:none}#tab-exam summary{font-weight:700}#tab-exam details a{display:block;padding:10px 0;color:inherit}</style>
+<nav id="tabbar"><button data-t="water">💧<span>Water</span></button><button data-t="cafe">🍽️<span>Cafe prices</span></button><button data-t="exam">📝<span>Past exams</span></button></nav>
+<style>
+#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:15;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+#tabbar button{flex:1;height:57px;border:0;background:none;color:inherit;opacity:.55;font-size:20px}
+#tabbar button span{display:block;font-size:12px;font-weight:700}#tabbar button.on{opacity:1}
+#tabbar{background:#101c2c;border-top:1px solid #33465e;gap:4px;padding-left:6px;padding-right:6px}#tabbar button{color:#fff;opacity:1;border-radius:12px;margin:3px 0;height:52px;line-height:1.2}#tabbar button.on{background:#0b6bd3}
+body{padding-bottom:70px}.toast{bottom:calc(120px + env(safe-area-inset-bottom,0px))}.fb-bar{bottom:calc(58px + env(safe-area-inset-bottom,0px))}
+</style>
+<template id="cafeTpl"><style>
+:host{--bg:#f7f4ef;--card:#fff;--ink:#1f1a17;--mute:#7b7068;--line:#ebe5dc;--accent:#d7263d;--accent-ink:#fff;--soft:#fde8ea;--good:#1a7f37;--goodbg:#dcfce7;--gold:#b7791f;--goldbg:#fef3c7;--star:#f5a623;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:host{--bg:#171310;--card:#221c18;--ink:#f5ede6;--mute:#a99c92;--line:#352d27;--accent:#ff5a6e;--accent-ink:#171310;--soft:#3b1d22;--good:#86efac;--goodbg:#14341f;--gold:#fcd34d;--goldbg:#3a2f10}}
+
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+.cbody{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Ethiopic","Nyala",sans-serif;line-height:1.4}
+.nobefore{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:11;background:var(--bg)}
+.lock{overflow:hidden}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);padding:10px 16px 10px;border-bottom:1px solid var(--line)}
+.hin{max-width:640px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.logo{background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:20px;padding:2px 10px;border-radius:10px}
+.tagl{color:var(--mute);font-size:13px}
+#q{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:16px}
+main{max-width:640px;margin:0 auto;padding:14px 16px 96px}
+.banner{background:linear-gradient(135deg,var(--accent),#ff8a5b);color:#fff;border-radius:18px;padding:18px;margin-bottom:6px}
+.banner h1{margin:0 0 4px;font-size:21px;line-height:1.2}.banner p{margin:0;font-size:13px;opacity:.92}
+.sech{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 8px}
+.sech h2{font-size:18px;margin:0}.sech span{font-size:12px;color:var(--mute)}
+.hs{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+.hs>*{scroll-snap-align:start}
+.cafe{flex:none;width:200px;border:1px solid var(--line);background:var(--card);border-radius:16px;overflow:hidden;cursor:pointer;text-align:left;padding:0}
+.cafe.w{width:100%;flex:initial;margin-bottom:12px}
+.cafe .band{height:78px;display:flex;align-items:center;justify-content:center;font-size:34px;position:relative}
+.cafe .tr{position:absolute;right:10px;top:8px}
+.cafe ..cbody{padding:10px 12px 12px}.cafe b{display:block;font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:4px}
+.chips button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer;white-space:nowrap}
+.on{background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink)!important}
+.drow,.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px;width:100%;text-align:left}
+.drow{display:flex;gap:12px;align-items:center;cursor:pointer}
+.row{display:flex;gap:12px;align-items:center}
+.ph{width:64px;height:64px;border-radius:14px;flex:none;display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden}
+.ph img{width:100%;height:100%;object-fit:cover}
+.grow{flex:1;min-width:0}
+.rank{font-weight:800;color:var(--accent);font-size:15px;width:26px;flex:none;text-align:center}
+.fname{font-weight:700;font-size:16px;overflow-wrap:anywhere}
+.sub{color:var(--mute);font-size:12px;margin-top:2px}
+.line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:12px;color:var(--mute)}
+.rc{display:inline-block;color:#fff;font-weight:700;font-size:13px;padding:2px 7px;border-radius:7px}
+.rc.big{font-size:20px;padding:4px 10px;border-radius:10px}
+.pm{color:var(--mute);font-size:12px;white-space:nowrap;text-align:right}.pm b{display:block;color:var(--ink);font-size:14px}
+.tier b{font-weight:700}.tier i{font-style:normal;opacity:.3}.tier{font-size:12px;letter-spacing:.5px}
+.cafe .tier{background:rgba(255,255,255,.75);color:#2a2118;padding:2px 8px;border-radius:999px}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;margin:4px 6px 0 0;background:var(--goodbg);color:var(--good)}
+.tag.gold{background:var(--goldbg);color:var(--gold)}
+.pill{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--ink)}
+.btn{border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:10px 16px;cursor:pointer;font-weight:600}
+.btn.alt{background:var(--card);color:var(--accent)}.btn.sm{padding:6px 12px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:default}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
+#nav button{flex:1;max-width:240px;border:0;background:none;padding:10px;font-size:20px;cursor:pointer;color:var(--mute)}
+#nav button span{display:block;font-size:11px;font-weight:600}
+#nav button.on{background:none!important;color:var(--accent)!important}
+#sheet{position:fixed;inset:0;background:var(--bg);overflow-y:auto;z-index:30;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px calc(env(safe-area-inset-bottom,0px) + 28px);display:none}
+#sheet.open{display:block;animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#sheet.open{animation:none}}
+.sin{max-width:640px;margin:0 auto}
+.back{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:10px 16px;font-size:14px;cursor:pointer}
+.cover{border-radius:20px;margin:12px 0 12px;padding:18px;min-height:150px;display:flex;flex-direction:column;justify-content:flex-end;color:#2a2118;position:relative;overflow:hidden}
+.cover .big-e{position:absolute;right:14px;top:8px;font-size:68px;opacity:.9}
+.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cover .ct{position:relative;background:rgba(255,255,255,.88);border-radius:14px;padding:10px 12px;color:#2a2118}
+.cover h2{margin:0 0 4px;font-size:23px;overflow-wrap:anywhere}
+.hint{font-size:13px;color:var(--mute);margin:8px 0}
+.note{font-size:12px;color:var(--mute);text-align:center;margin:18px 0 4px}
+.empty{color:var(--mute);font-size:14px;text-align:center;padding:26px 10px}
+.pop{flex:none;width:130px;cursor:pointer;text-align:left;border:0;background:none;padding:0}
+.pop .ph{width:130px;height:96px;font-size:40px;border-radius:14px}.pop .fname{font-size:14px;margin-top:6px}
+.histo{margin:6px 0}.hr{display:flex;align-items:center;gap:8px;font-size:12px;margin:3px 0}.hl{width:30px;color:var(--mute)}.hn{width:26px;text-align:right;color:var(--mute)}
+.hb{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}.hb i{display:block;height:100%;background:var(--star)}
+.smart{background:var(--goldbg);border-radius:14px;padding:12px 14px;margin:12px 0;font-size:14px}
+.cmp{display:block;width:100%;text-align:left;padding:14px 0;border:0;border-top:1px solid var(--line);background:none;cursor:pointer}
+.cmp:first-child{border-top:0}
+.erow{display:flex;gap:6px;margin-bottom:8px}
+.erow input{padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:16px;min-width:0}
+.erow input:first-child{flex:1}.erow input+input{width:84px}
+.ib{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 10px;cursor:pointer}
+.admin{background:var(--soft);border-radius:10px;padding:8px 12px;font-size:13px;margin:10px 0}
+#rsheet{position:fixed;inset:0;z-index:40;display:none;background:rgba(0,0,0,.5);align-items:flex-end;justify-content:center}
+#rsheet.open{display:flex}
+.rcard{background:var(--card);width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 18px);max-height:90vh;overflow-y:auto}
+.rcard h3{margin:0 0 4px;font-size:18px}
+.lv{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0}
+.lv button{border:2px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 2px;font-size:11px;cursor:pointer;line-height:1.2;min-height:70px}
+.lv button span{display:block;font-size:26px}
+.lv button.sel{border-color:var(--accent);background:var(--soft)}
+.tg{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}
+.tg button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer}
+.tg button.sel{border-color:var(--accent);background:var(--soft);color:var(--accent)}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 90px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;z-index:50;display:none}
+
+.cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cgrid .cafe{width:auto;min-width:0;display:flex;flex-direction:column;align-items:stretch}.cgrid .band{height:52px;font-size:26px}.cgrid .body{padding:6px 8px}.cgrid b{font-size:12px;text-align:center}.cgrid .line,.cgrid .sub{display:none}
+#nav{position:static;border:1px solid var(--line);border-radius:12px;margin:8px 16px}#sheet{bottom:calc(58px + env(safe-area-inset-bottom,0px))}</style><div class="cbody" id="cwrap">
+<header><div class="hin"><div class="brand"><span class="logo">ምርጥ</span><span class="tagl">Best bites on campus</span></div>
+<input id="q" type="search" placeholder="Search dishes or cafes, e.g. ምስር or SEWSABI" aria-label="Search dishes or cafes" autocomplete="off"></div></header>
+<main><div id="home"></div>
+<p class="note">Reviews are from students. Prices come from each cafe’s own menu.</p><p class="note" id="note"></p><p class="note" id="acct"></p></main>
+<nav id="nav"><button id="nExplore" class="on">🏠<span>Explore</span></button><button id="nCafes">☕<span>Cafes</span></button></nav>
+<div id="sheet"><div class="sin" id="sin"></div></div>
+<div id="rsheet"></div><div id="toast"></div>
+</div></template>
+<script>
+/* ===== CAFE PRICES ===== */
+(()=>{
+const root=document.getElementById("tab-cafe").attachShadow({mode:"open"});
+root.append(document.getElementById("cafeTpl").content.cloneNode(true));
+
+/* ================= SETTINGS: edit this block ================= */
+const FIREBASE_CONFIG={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",projectId:"YOUR_PROJECT",appId:"YOUR_APP_ID"};
+const AUTH_MODE="anonymous";      // "google" (recommended) or "anonymous" (easier, easier to abuse)
+const UNI_EMAIL_DOMAIN="";     // e.g. "@aau.edu.et" to accept only university Google accounts. "" = any Google account
+const DEMO=false;               // true = fake sample prices so you can preview. Set to false before you share the site!
+const PHOTOS=false;             // true = use images/<dish id>.jpg when the file exists (e.g. images/misir.jpg)
+
+/* Cafes (names are shown exactly as written) */
+const CAFES=["KK-GREEN","KK-YELLOW","SEWSABI","WORKERS-CAFE","TEACHERS-CAFE","G-ONE","CENTERAL"];
+
+/* Dish catalog: [id (letters only, no spaces), Amharic name, search words, emoji].
+   To add a dish, add one line here. The id is also the photo file name. */
+const DISHES=[
+["m1","ሩዝ በአትክልት","rice with vegetables","🍚"],
+["m2","ስፔሻል ሩዝ በአትክልት","special rice with vegetables","🍚"],
+["m3","ፓስታ በአትክልት","pasta with vegetables","🍝"],
+["m4","ፓስታ በስጎ","pasta in red sauce","🍝"],
+["m5","ፓስታ በእንቁላል","pasta with egg","🍝"],
+["m6","እንቁላል ሳንድዊች","egg sandwich","🍳"],
+["m7","እንቁላል ፍርፍር","egg firfir","🍳"],
+["m8","እንቁላል ስልስ","egg sauce","🍳"],
+["m9","ሶያ","soya","🍲"],
+["m10","ሶያ በቀይ","soya in red sauce","🍲"],
+["m11","ስፔሻል ሶያ","special soya","🍲"],
+["m12","ሶያ በቲማቲም","soya with tomato","🍲"],
+["m13","ቲማቲም ለብለብ","lightly cooked tomato","🍽️"],
+["m14","ቲማቲም ስልስ","tomato sauce","🍽️"],
+["m15","ሽሮ","shiro","🍽️"],
+["m16","ተጋቢኖ","tegabino","🍽️"],
+["m17","ጎመን በድንች","greens with potatoes","🍽️"],
+["m18","ድንች ጥብስ","fried potatoes","🍽️"],
+["m19","ድንች በእንቁላል","potatoes with egg","🍳"],
+["m20","መኮሮኒ","macaroni","🍝"],
+["m21","መኮሮኒ በአትክልት","macaroni with vegetables","🍝"],
+["m22","ስፔሻል መኮሮኒ","special macaroni","🍝"],
+["m23","እንጀራ ፍርፍር","injera firfir","🍛"],
+["m24","ፍርፍር በአልጫ","mild injera firfir","🍛"],
+["m25","ዳቦ ፍርፍር","bread firfir","🍛"],
+["m26","ስፔሻል ፍርፍር","special firfir","🍛"],
+["m27","አትክልት ጥብስ","fried mixed vegetables","🍽️"],
+["m28","ኖርማል እርጥብ","normal ertib","🥙"],
+["m29","ስፔሻል እርጥብ በእንቁላል","special ertib with egg","🥙"],
+["m30","እርጥብ በእንቁላል","ertib with egg","🥙"],
+["m31","እርጥብ በአቮካዶ","ertib with avocado","🥑"]
+];
+
+/* KK-YELLOW prices from its menu. m1..m31 = the dish numbers on that menu.
+   To change a cafe's price: items:{...BASE, m15:120} and set updated to today's date. */
+const BASE={m1:130,m2:150,m3:130,m4:130,m5:150,m6:150,m7:150,m8:150,m9:130,m10:130,m11:150,m12:140,m13:130,m14:130,m15:130,m16:170,m17:140,m18:140,m19:150,m20:130,m21:130,m22:150,m23:130,m24:130,m25:130,m26:150,m27:150,m28:80,m29:110,m30:100,m31:100};
+const MENUS={
+"KK-GREEN":{updated:"",items:{...BASE}},
+"KK-YELLOW":{updated:"2026-12-27",items:{...BASE}},
+"SEWSABI":{updated:"",items:{...BASE}},
+"WORKERS-CAFE":{updated:"",items:{...BASE}},
+"TEACHERS-CAFE":{updated:"",items:{...BASE}},
+"G-ONE":{updated:"",items:{...BASE}},
+"CENTERAL":{updated:"",items:{...BASE}}
+};
+/* ================= end of settings ================= */
+
+const LEVELS=[{n:1,e:"😐",t:"ከካፍቴሪያ ይሻላል"},{n:2,e:"🙂",t:"ደህና"},{n:3,e:"😋",t:"ጥሩ"},{n:4,e:"🔥",t:"በጣም ጥሩ"},{n:5,e:"🤩",t:"ድንቅ"}];
+const TAGS=[["taste","ጣዕም"],["portion","መጠን"],["fresh","ትኩስነት"],["speed","ፍጥነት"],["value","ተመጣጣኝ ዋጋ"]];
+const TAGL=Object.fromEntries(TAGS);
+const MODES=[["top","💰 ርካሽ መጀመሪያ"],["trend","🔥 Trending"],["value","💎 Best value"]];
+const D={};DISHES.forEach(x=>{D[x[0]]={am:x[1],al:(x[1]+" "+x[2]).toLowerCase(),em:x[3]}});
+const $=id=>root.getElementById(id);
+const gx=(m,f,n)=>{let x="";try{x=localStorage.getItem("aastu-side")}catch(e){}return x==="m"?m:x==="f"?f:n};
+/* cafe order numbers: add each one here */
+const PHONES={"KK-YELLOW":"0915-35-33-35"};
+function h(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+const hue=s=>{let n=0;for(const ch of s)n=(n*31+ch.charCodeAt(0))%360;return n};
+const grad=hh=>"linear-gradient(135deg,hsl("+hh+",80%,88%),hsl("+((hh+45)%360)+",75%,76%))";
+const fmtDate=ts=>new Date(ts).toLocaleDateString("en-US",{month:"short",day:"numeric"});
+
+let menus={},usedDemo=false,R={},lastSync=0,tab="explore",mode="top",view=null,dsort="price",depth=0,rdraft=null;
+let LIVE=false,fb=null,curUid=null,curEmail="";
+let IDX=[],IDXMAP=new Map(),statK={},statF={},statC={},wk={},tiers={};
+const CACHE_KEY=()=>LIVE?"mirt-cache-v1":"mirt-local-v1";
+function loadCache(){try{const c=JSON.parse(localStorage.getItem(CACHE_KEY())||"{}");R={};Object.entries(c.r||{}).forEach(([id,a])=>{R[id]={k:a[0],f:a[1],level:a[2],tags:a[3]||[],ts:a[4]}});lastSync=c.last||0}catch(e){R={};lastSync=0}}
+function saveCache(){try{const r={};Object.entries(R).forEach(([id,v])=>{r[id]=[v.k,v.f,v.level,v.tags,v.ts]});localStorage.setItem(CACHE_KEY(),JSON.stringify({last:lastSync,r}))}catch(e){}}
+
+function buildMenus(){
+ menus={};usedDemo=false;
+ CAFES.forEach((c,ci)=>{
+  const m=MENUS[c]||{items:{}};let items=Object.entries(m.items||{}).filter(([id,p])=>D[id]&&p>0).map(([id,p])=>({id,p:Math.round(p)})).sort((a,b)=>a.p-b.p);
+  let ts=m.updated?new Date(m.updated).getTime():0;
+  if(!items.length&&DEMO){usedDemo=true;ts=0;
+   items=DISHES.slice(0,16).map((x,di)=>({x,di})).filter(o=>(ci*7+o.di*3)%5!==0).map(o=>({id:o.x[0],p:40+(o.di%8)*15+((ci*13+o.di*7)%5)*5}))}
+  menus[slug(c)]={items,ts}})}
+function derive(){
+ const m=new Map();
+ CAFES.forEach(c=>{(menus[slug(c)].items).forEach(it=>{if(!m.has(it.id))m.set(it.id,{id:it.id,name:D[it.id].am,entries:[]});m.get(it.id).entries.push({cafe:c,price:it.p})})});
+ IDXMAP=m;IDX=[...m.values()];
+ statK={};statF={};statC={};wk={};const ago=Date.now()-7*864e5;
+ const add=(o,key,r)=>{const a=o[key]||(o[key]={n:0,s:0,c:[0,0,0,0,0],t:{}});a.n++;a.s+=r.level;a.c[r.level-1]++;(r.tags||[]).forEach(t=>{a.t[t]=(a.t[t]||0)+1})};
+ for(const r of Object.values(R)){if(!(r.level>=1&&r.level<=5))continue;add(statK,r.k,r);add(statF,r.f,r);if(r.ts>ago)wk[r.f]=(wk[r.f]||0)+1;add(statC,String(r.k).split("__")[0],r)}
+ const av=CAFES.map(c=>{const it=menus[slug(c)].items;return it.length?{c,a:it.reduce((s,i)=>s+i.p,0)/it.length}:null}).filter(Boolean).sort((a,b)=>a.a-b.a);
+ tiers={};av.forEach((x,i)=>{tiers[x.c]=av.length<2?0:1+Math.floor(i*3/av.length)})}
+const st=o=>o&&o.n?{n:o.n,avg:o.s/o.n,c:o.c,t:o.t}:{n:0,avg:0,c:[0,0,0,0,0],t:{}};
+const bayes=s=>(s.n*s.avg+3*3.5)/(s.n+3);
+const kOf=(c,id)=>slug(c)+"__"+id;
+const myId=k=>{const u=LIVE?curUid:"local";return u?u+"_"+k:null};
+const myReview=k=>{const i=myId(k);return i?R[i]||null:null};
+
+function chipEl(s,big){
+ const d=h("span","rc"+(big?" big":""));
+ if(!s.n){d.textContent="አዲስ";d.style.background="#8a7f76";return d}
+ d.textContent=s.avg.toFixed(1)+" ★";d.style.background=s.avg>=4?"#1a7f37":s.avg>=3.5?"#5b9a1c":s.avg>=3?"#c98a00":"#d9531e";return d}
+const revTxt=s=>s.n?s.n+" አስተያየት":"አስተያየት የለም";
+function pills(s){const f=document.createDocumentFragment();Object.entries(s.t).sort((a,b)=>b[1]-a[1]).slice(0,2).forEach(([k,v])=>{if(TAGL[k])f.appendChild(h("span","pill",TAGL[k]+" · "+v))});return f}
+function metaLine(s){const l=h("div","line");l.append(chipEl(s),document.createTextNode(revTxt(s)),pills(s));return l}
+function tierEl(c){return null}
+function loadPhoto(parent,id,asBg){if(!PHOTOS)return;const im=new Image();im.alt="";im.onload=()=>{if(!asBg)parent.textContent="";parent.appendChild(im)};im.src="images/"+id+".jpg"}
+function thumb(id,size){
+ const d=h("div","ph");if(size)d.style.cssText="width:"+size+"px;height:"+size+"px;font-size:"+Math.round(size/2)+"px";
+ d.style.background=grad(hue(id));d.textContent=D[id].em;loadPhoto(d,id,false);return d}
+function histo(s){const b=h("div","histo");for(let i=5;i>=1;i--){const r=h("div","hr"),bar=h("div","hb"),f=document.createElement("i");f.style.width=(s.n?s.c[i-1]/s.n*100:0)+"%";bar.appendChild(f);r.append(h("span","hl",i+" ★"),bar,h("span","hn",String(s.c[i-1])));b.appendChild(r)}return b}
+function valuePick(f){
+ if(f.entries.length<2)return null;const mx=Math.max(...f.entries.map(e=>e.price));
+ for(const e of f.entries.slice().sort((a,b)=>a.price-b.price)){const s=st(statK[kOf(e.cafe,f.id)]);if(s.n>=3&&s.avg<3.2)continue;return{e,save:mx-e.price,s}}return null}
+function bestCafe(f){
+ const r=f.entries.map(e=>({e,s:st(statK[kOf(e.cafe,f.id)])})).filter(x=>x.s.n>0).sort((a,b)=>bayes(b.s)-bayes(a.s));
+ return r.length?r[0].e:null}
+const nav=hash=>{depth++;location.hash=hash};
+const go=c=>nav("cafe-"+slug(c));
+
+function dishRow(x,rank){
+ const f=x.f,s=x.s,b=h("button","drow"),g=h("div","grow"),lo=Math.min(...f.entries.map(e=>e.price)),bc=bestCafe(f);
+ g.appendChild(h("div","fname",f.name));g.appendChild(metaLine(s));
+ if(mode==="value"&&x.v&&!x.search)g.appendChild(h("span","tag gold","💎 Save "+x.v.save+" birr at "+x.v.e.cafe));
+ else if(bc)g.appendChild(h("div","sub","Top pick: "+bc.cafe));
+ else g.appendChild(h("div","sub","Sold in "+f.entries.length+(f.entries.length===1?" cafe":" cafes")));
+ const p=h("div","pm");p.append(document.createTextNode("from"),h("b",null,lo+" birr"));
+ if(rank)b.appendChild(h("div","rank","#"+rank));
+ b.append(thumb(f.id),g,p);b.onclick=()=>nav("dish-"+f.id);return b}
+function cafeCard(c,wide){
+ const b=h("button","cafe"+(wide?" w":"")),d=menus[slug(c)],s=st(statC[slug(c)]);
+ const band=h("div","band","☕");band.style.background=grad(hue(c));const t=tierEl(c);if(t){t.classList.add("tr");band.appendChild(t)}
+ const body=h("div","body");body.appendChild(h("b",null,c));body.appendChild(metaLine(s));
+ body.appendChild(h("div","sub",d.items.length?d.items.length+" dishes"+(d.ts?" · updated "+fmtDate(d.ts):""):"Menu coming soon"));
+ b.append(band,body);b.onclick=()=>go(c);return b}
+function ranked(){
+ let l=IDX.map(f=>({f,s:st(statF[f.id]),w:wk[f.id]||0,v:valuePick(f)}));
+ const low=x=>Math.min(...x.f.entries.map(e=>e.price));
+ if(mode==="top")l.sort((a,b)=>low(a)-low(b)||(b.s.n>0)-(a.s.n>0)||bayes(b.s)-bayes(a.s)||b.f.entries.length-a.f.entries.length);
+ else if(mode==="trend")l.sort((a,b)=>b.w-a.w||b.s.n-a.s.n||b.f.entries.length-a.f.entries.length);
+ else{l=l.filter(x=>x.v&&x.v.save>0);l.sort((a,b)=>b.v.save-a.v.save)}
+ return l}
+function notice(t){return h("div","admin",t)}
+
+function renderHome(){
+ const home=$("home");home.textContent="";const q=$("q").value.trim().toLowerCase();
+ $("nExplore").className=tab==="explore"?"on":"";$("nCafes").className=tab==="cafes"?"on":"";
+ if(usedDemo)home.appendChild(notice("DEMO MODE: these prices are made up. Set DEMO=false in the file and add real prices before sharing."));
+ home.appendChild(notice("የተረጋገጠው የKK-YELLOW ዋጋ ብቻ ነው። የሌሎቹ ገና አልተረጋገጠም።"));
+ if(!LIVE)home.appendChild(notice("አስተያየቶች ለጊዜው በዚህ ስልክ ላይ ብቻ ይቀመጣሉ።"));
+ if(q){
+  const fs=IDX.filter(f=>D[f.id].al.includes(q)).map(f=>({f,s:st(statF[f.id]),v:valuePick(f),search:true})),cs=CAFES.filter(c=>c.toLowerCase().includes(q));
+  if(!fs.length&&!cs.length){home.appendChild(h("div","empty","Nothing found for “"+q+"”. Try another spelling or a Latin name like misir or tibs."));return}
+  if(fs.length){const sh=h("div","sech");sh.appendChild(h("h2",null,"Dishes"));home.appendChild(sh);fs.forEach(x=>home.appendChild(dishRow(x)))}
+  if(cs.length){const sh=h("div","sech");sh.appendChild(h("h2",null,"Cafes"));home.appendChild(sh);cs.forEach(c=>home.appendChild(cafeCard(c,true)))}
+  return}
+ if(tab==="cafes"){const sh=h("div","sech");sh.appendChild(h("h2",null,"All cafes"));home.appendChild(sh);CAFES.forEach(c=>home.appendChild(cafeCard(c,true)));return}
+ const ban=h("div","banner"),tot=Object.values(R).filter(r=>r.level>=1).length;
+ ban.appendChild(h("h1",null,gx("ግቢ ውስጥ ምን ብትበላ ይሻላል?","ግቢ ውስጥ ምን ብትበዪ ይሻላል?","ግቢ ውስጥ ምን ቢበላ ይሻላል?")));
+ ban.appendChild(h("p",null,tot?"እስካሁን "+tot+" የተማሪ አስተያየት አለ። "+gx("አንተም ጨምር።","አንቺም ጨምሪ።",""):gx("መጀመሪያ አስተያየት የምትሰጠው አንተ ሁን።","መጀመሪያ አስተያየት የምትሰጪው አንቺ ሁኚ።","እስካሁን አስተያየት የለም።")));
+ home.appendChild(ban);
+ const sh=h("div","sech");sh.append(h("h2",null,"Browse cafes"));home.appendChild(sh);
+ const hs=h("div","cgrid");CAFES.forEach(c=>hs.appendChild(cafeCard(c,false)));home.appendChild(hs);
+ const sh2=h("div","sech");sh2.appendChild(h("h2",null,"Dishes"));home.appendChild(sh2);
+ const chips=h("div","chips");
+ MODES.forEach(m=>{const b=h("button",mode===m[0]?"on":"",m[1]);b.onclick=()=>{mode=m[0];render()};chips.appendChild(b)});
+ home.appendChild(chips);
+ const l=ranked();
+ if(!IDX.length)home.appendChild(h("div","empty","Menus are being added. Check back soon!"));
+ else if(!l.length)home.appendChild(h("div","empty",mode==="value"?"Value picks appear once two cafes list the same dish.":"Nothing yet."));
+ else l.forEach((x,i)=>home.appendChild(dishRow(x,0)))}
+
+function backBtn(){const b=h("button","back","← Back");b.onclick=()=>{if(depth>0){depth--;history.back()}else location.hash=""};return b}
+function cover(hh,emoji,imgId){
+ const d=h("div","cover");d.style.background=grad(hh);d.appendChild(h("div","big-e",emoji));if(imgId)loadPhoto(d,imgId,true);
+ const ct=h("div","ct");d.appendChild(ct);return{d,ct}}
+function menuRow(c,it){
+ const id=it.id,k=kOf(c,id),s=st(statK[k]),card=h("div","card"),r=h("div","row");
+ card.style.cursor="pointer";card.onclick=()=>nav("dish-"+id);
+ const g=h("div","grow");g.appendChild(h("div","fname","የ"+c+" "+D[id].am));g.appendChild(metaLine(s));
+ const f=IDXMAP.get(id),vp=f&&valuePick(f);if(vp&&vp.e.cafe===c&&vp.save>0)g.appendChild(h("span","tag gold","💎 Best value"));
+ const right=h("div");right.style.textAlign="right";
+ const p=h("div","pm");p.appendChild(h("b",null,it.p+" birr"));
+ const rb=h("button","btn alt sm",myReview(k)?"ተሰጥቷል ✓":gx("አስተያየት ስጥ","አስተያየት ስጪ","አስተያየት"));rb.style.marginTop="6px";rb.onclick=e=>{e.stopPropagation();openRate(c,id)};
+ right.append(p,rb);r.append(thumb(id),g,right);card.appendChild(r);return card}
+
+function cafePage(c,sin){
+ const d=menus[slug(c)],items=d.items,s=st(statC[slug(c)]);
+ const cv=cover(hue(c),"☕",null);cv.ct.appendChild(h("h2",null,c));
+ const l=h("div","line");l.append(chipEl(s,true),document.createTextNode(s.n?"avg dish rating · "+s.n+(s.n===1?" review":" reviews"):"No reviews yet"));cv.ct.appendChild(l);
+ const l2=h("div","line"),t=tierEl(c);if(t)l2.appendChild(t);
+ l2.appendChild(document.createTextNode((items.length?items.length+" dishes":"Menu coming soon")+(d.ts?" · prices updated "+fmtDate(d.ts):"")));cv.ct.appendChild(l2);
+ sin.appendChild(cv.d);
+ if(!items.length){sin.appendChild(h("div","empty","The menu for this cafe is being added. Check back soon!"));return}
+ const pop=items.map(it=>({it,s:st(statK[kOf(c,it.id)])})).filter(x=>x.s.n>0).sort((a,b)=>bayes(b.s)-bayes(a.s)).slice(0,4);
+ if(pop.length){const sh=h("div","sech");sh.appendChild(h("h2",null,"Popular dishes"));sin.appendChild(sh);
+  const hs=h("div","hs");pop.forEach(x=>{const b=h("button","pop");b.append(thumb(x.it.id,0),h("div","fname",D[x.it.id].am),metaLine(x.s));b.onclick=()=>nav("dish-"+x.it.id);hs.appendChild(b)});sin.appendChild(hs)}
+ const sh=h("div","sech");sh.appendChild(h("h2",null,"Menu"));sin.appendChild(sh);
+ items.forEach(it=>sin.appendChild(menuRow(c,it)));
+ if(s.n){const sh=h("div","sech");sh.appendChild(h("h2",null,"አስተያየቶች"));sin.appendChild(sh);const cd=h("div","card");cd.appendChild(histo(s));sin.appendChild(cd)}}
+
+function dishPage(id,sin){
+ const f=IDXMAP.get(id);
+ if(!f){sin.appendChild(h("div","empty","This dish isn’t on any menu right now."));return}
+ const ps=f.entries.map(e=>e.price),lo=Math.min(...ps),hi=Math.max(...ps),s=st(statF[id]);
+ const cv=cover(hue(id),D[id].em,id);cv.ct.appendChild(h("h2",null,f.name));
+ 
+ cv.ct.appendChild(h("div","sub","Sold in "+f.entries.length+(f.entries.length===1?" cafe":" cafes")+" · "+(lo===hi?lo:lo+"–"+hi)+" birr"));
+ sin.appendChild(cv.d);
+ const vp=valuePick(f);
+ if(vp&&vp.save>0){const sm=h("div","smart");sm.append(document.createTextNode("💎 Smart pick: "),h("b",null,vp.e.cafe),document.createTextNode(" — same dish, "+vp.save+" birr less than the priciest cafe."));sin.appendChild(sm)}
+ 
+ const sh=h("div","sech");sh.appendChild(h("h2",null,"የት ይገኛል? (ካፌ)"));sin.appendChild(sh);
+ const chips=h("div","chips");
+ [["price","Price"],["rating","Top rated"],["value","Best value"]].forEach(x=>{const b=h("button",dsort===x[0]?"on":"",x[1]);b.onclick=()=>{dsort=x[0];render()};chips.appendChild(b)});
+ sin.appendChild(chips);
+ const rows=f.entries.map(e=>({e,s:st(statK[kOf(e.cafe,id)])}));
+ const cand=rows.filter(r=>r.s.n>=3),top=cand.length>=2?Math.max(...cand.map(r=>r.s.avg)):null;
+ if(dsort==="price")rows.sort((a,b)=>a.e.price-b.e.price);
+ else if(dsort==="value")rows.sort((a,b)=>(bayes(b.s)/b.e.price)-(bayes(a.s)/a.e.price));
+ else rows.sort((a,b)=>(b.s.n>0)-(a.s.n>0)||bayes(b.s)-bayes(a.s)||a.e.price-b.e.price);
+ const card=h("div","card");
+ rows.forEach(r=>{
+  const b=h("div","cmp"),top1=h("div","row"),g=h("div","grow");
+  g.appendChild(h("div","fname",r.e.cafe));g.appendChild(metaLine(r.s));
+  if(top!==null&&r.s.n>=3&&r.s.avg===top)g.appendChild(h("span","tag","🏆 Top rated"));
+  if(vp&&vp.e.cafe===r.e.cafe&&vp.save>0)g.appendChild(h("span","tag gold","💎 Best value"));
+  const right=h("div");right.style.textAlign="right";
+  const p=h("div","pm");p.appendChild(h("b",null,r.e.price+" birr"));
+  const rb=h("button","btn alt sm",myReview(kOf(r.e.cafe,id))?"ተሰጥቷል ✓":gx("አስተያየት ስጥ","አስተያየት ስጪ","አስተያየት"));rb.style.marginTop="6px";rb.onclick=e=>{e.stopPropagation();openRate(r.e.cafe,id)};
+  right.append(p,rb);top1.append(g,right);b.appendChild(top1);b.onclick=()=>go(r.e.cafe);card.appendChild(b)});
+ sin.appendChild(card);
+ sin.appendChild(h("p","hint","ርካሽ ሲሆን መጠኑ ሊያንስ ይችላል።"));
+ const rv=h("div","sech");rv.appendChild(h("h2",null,"አስተያየቶች"));sin.appendChild(rv);
+ const l=h("div","line");l.append(chipEl(s,true),document.createTextNode(revTxt(s)));sin.appendChild(l);
+ if(s.n){const cd=h("div","card");cd.appendChild(histo(s));const pl=h("div");pl.appendChild(pills(s));cd.appendChild(pl);sin.appendChild(cd)}}
+
+function renderSheet(){
+ const sh=$("sheet"),sin=$("sin");
+ if(!view){sh.classList.remove("open");return}
+ const top=sh.scrollTop;sin.textContent="";
+ const bar=h("div");bar.style.cssText="position:sticky;top:-12px;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;background:var(--bg)";bar.appendChild(backBtn());
+ if(view.t==="cafe"){const p=PHONES[view.c],a=h(p?"a":"span",null,p?"☎ ለማዘዝ: "+p:"ለማዘዝ: ቁጥር አልተጨመረም");a.style.cssText="font-weight:700;font-size:14px;color:var(--accent)";if(p)a.href="tel:"+p.replace(/-/g,"");bar.appendChild(a)}
+ sin.appendChild(bar);
+ if(view.t==="cafe")cafePage(view.c,sin);else dishPage(view.id,sin);
+ sh.classList.add("open");sh.scrollTop=top}
+
+function openRate(c,id){const k=kOf(c,id),old=myReview(k);if(old){toast("አስተያየት ቀድሞ ተልኳል።");return}rdraft={c,id,k,level:old?old.level:0,tags:new Set(old?old.tags:[]),had:!!old,busy:false};render()}
+function renderRate(){
+ const rs=$("rsheet");if(!rdraft){rs.classList.remove("open");rs.textContent="";return}
+ rs.textContent="";rs.classList.add("open");
+ rs.onclick=e=>{if(e.target===rs){rdraft=null;render()}};
+ const card=h("div","rcard"),d=rdraft;
+ card.appendChild(h("h3",null,D[d.id].am+" በ"+d.c+" እንዴት ነው?"));
+ card.appendChild(h("div","sub",gx("የተሰማህን ምረጥ","የተሰማሽን ምረጪ","ስሜት ምርጫ")+(d.had?" · መቀየር ይቻላል":"")));
+ const lv=h("div","lv");
+ LEVELS.forEach(L=>{const b=h("button",d.level===L.n?"sel":"");b.append(h("span",null,L.e),document.createTextNode(L.t));b.onclick=()=>{d.level=L.n;render()};lv.appendChild(b)});
+ card.appendChild(lv);
+ card.appendChild(h("div","sub","ምኑ ጥሩ ነበር? (Optional)"));
+ const tg=h("div","tg");TAGS.forEach(t=>{const b=h("button",d.tags.has(t[0])?"sel":"",t[1]);b.onclick=()=>{d.tags.has(t[0])?d.tags.delete(t[0]):d.tags.add(t[0]);render()};tg.appendChild(b)});card.appendChild(tg);
+ const needSign=LIVE&&!curUid;
+ const sub=h("button","btn",d.busy?"እየተላከ…":needSign?(AUTH_MODE==="google"?"Sign in with Google and submit":"Submit review"):(d.had?gx("አስተካክል","አስተካክዪ","ማስተካከል"):gx("ላክ","ላኪ","መላክ")));
+ sub.style.width="100%";sub.disabled=!d.level||d.busy;
+ sub.onclick=async()=>{d.busy=true;render();const ok=await submitRate(d);d.busy=false;if(ok){rdraft=null;toast("ለአስተያየቱ እናመሰግናለን! 💚")}render()};
+ card.appendChild(sub);
+ if(LIVE&&AUTH_MODE==="google")card.appendChild(h("div","sub","One review per dish per account keeps ratings fair."));
+ rs.appendChild(card)}
+function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>{e.style.display="none"},2800)}
+
+function render(){
+ derive();renderHome();renderSheet();renderRate();
+ document.body.style.overflow=!root.host.hidden&&(view||rdraft)?"hidden":"";
+ const a=$("acct");a.textContent="";
+ if(LIVE&&curUid&&AUTH_MODE==="google"){a.appendChild(document.createTextNode("Signed in"+(curEmail?" as "+curEmail:"")+" · "));const o=h("button","link","Sign out");o.style.cssText="border:0;background:none;color:var(--accent);cursor:pointer;font-size:12px;padding:0";o.onclick=()=>fb.signOut(fb.auth);a.appendChild(o)}}
+
+const DB="https://aastu-water-check-default-rtdb.europe-west1.firebasedatabase.app";
+async function submitRate(d){
+ const id=curUid+"_"+d.k,tags=[...d.tags];
+ try{
+  const res=await fetch(DB+"/reviews/"+id+".json",{method:"PUT",body:JSON.stringify({k:d.k,f:d.id,level:d.level,tags,ts:{".sv":"timestamp"}})});
+  if(!res.ok)throw new Error(res.status)}
+ catch(e){console.error(e);toast("አስተያየቱ አልተላከም። (Not saved)");return false}
+ R[id]={k:d.k,f:d.id,level:d.level,tags,ts:Date.now()};saveCache();return true}
+async function syncReviews(){
+ try{
+  const res=await fetch(DB+'/reviews.json?orderBy="ts"'+(lastSync?"&startAt="+(lastSync+1):""));
+  if(!res.ok)return;
+  Object.entries(await res.json()||{}).forEach(([id,v])=>{R[id]={k:v.k,f:v.f,level:v.level,tags:v.tags||[],ts:v.ts};if(v.ts>lastSync)lastSync=v.ts});
+  saveCache();render()}
+ catch(e){console.error(e)}}
+async function initFirebase(){
+ LIVE=true;loadCache();
+ try{curUid=localStorage.getItem("mirt-device");if(!curUid){curUid="d"+Math.random().toString(36).slice(2,12);localStorage.setItem("mirt-device",curUid)}}
+ catch(e){curUid="d"+Math.random().toString(36).slice(2,12)}}
+
+function route(){
+ const s=decodeURIComponent(location.hash.slice(1));view=null;if(!s)depth=0;
+ if(s.startsWith("cafe-")){const c=CAFES.find(c=>"cafe-"+slug(c)===s);if(c)view={t:"cafe",c}}
+ else if(s.startsWith("dish-"))view={t:"dish",id:s.slice(5)};
+ rdraft=null;render();$("sheet").scrollTop=0;
+ if(LIVE&&!root.host.hidden&&Date.now()-(route.at||0)>60000){route.at=Date.now();syncReviews()}}
+$("nExplore").onclick=()=>{tab="explore";$("q").value="";if(view)location.hash="";render()};
+$("nCafes").onclick=()=>{tab="cafes";$("q").value="";if(view)location.hash="";render()};
+$("q").addEventListener("input",render);
+window.addEventListener("hashchange",route);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncReviews()});
+
+(async()=>{
+ buildMenus();loadCache();route();
+ await initFirebase();
+ if(LIVE&&!root.host.hidden){await syncReviews()}
+ else curUid="local";
+ render()})();
+
+
+})();
+</script>
+<script>
+/* ===== PAST EXAMS ===== */
+(()=>{
+const TELEGRAM=""; // your Telegram username without @, to show the send button
+const COURSES={
+  "Freshman":["Mathematics for Natural Science","Physics","Applied Mathematics I","Communicative English","Logic and Critical Thinking","General Psychology","Geography of Ethiopia and the Horn","Emerging Technology","Entrepreneurship"],
+  "Common courses (higher years)":["Applied Mathematics II","Global Trends","Economics","History of Ethiopia and the Horn"]
+};
+const EXAMS=[ // one line per file, for example:
+  // {course:"Physics", type:"Final", year:"2017 E.C.", sem:1, answers:true, size:"0.8 MB", file:"exams/physics-final-2017.pdf"},
+];
+const $=id=>document.getElementById(id);
+function el(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e}
+function show(){
+  const q=$("examQ").value.trim().toLowerCase(),t=$("examT").value,list=$("examList");
+  list.textContent="";
+  Object.entries(COURSES).forEach(([group,names])=>{
+    const match=names.filter(n=>n.toLowerCase().includes(q));
+    if(!match.length)return;
+    list.append(el("h3",group));
+    match.forEach(n=>{
+      const order=["Mid","Final","Test"];
+      const files=EXAMS.filter(x=>x.course===n&&(!t||x.type===t)).sort((a,b)=>order.indexOf(a.type)-order.indexOf(b.type)||String(b.year).localeCompare(String(a.year))),d=el("details");
+      d.append(el("summary",n+" ("+files.length+")"));
+      if(!files.length)d.append(el("p","ገና ፈተና አልተጨመረም።"));
+      files.forEach(x=>{const a=el("a",[x.type,x.year,"Sem "+x.sem,x.answers?"✅ Answers":"",x.size].filter(Boolean).join(" · "));a.href=x.file;a.target="_blank";d.append(a)});
+      list.append(d);
+    });
+  });
+  if(!list.children.length)list.textContent="ኮርሱ አልተገኘም።";
+}
+if(TELEGRAM){$("examSend").href="https://t.me/"+TELEGRAM;$("examSend").hidden=false}
+$("examQ").oninput=$("examT").onchange=show;show();
+function sendLabel(){
+  let side="";try{side=localStorage.getItem("aastu-side")}catch(e){}
+  $("examSend").textContent="📤 "+(side==="m"?"ፈተና ላክልን":side==="f"?"ፈተና ላኪልን":"ፈተና መላኪያ")+" (Send us an exam)";
+}
+document.addEventListener("click",sendLabel);sendLabel();
+})();
+/* ===== BOTTOM BAR ===== */
+(()=>{
+function open(t){
+  ["water","cafe","exam"].forEach(n=>document.getElementById("tab-"+n).hidden=n!==t);
+  document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+  document.body.style.overflow="";
+  if(t!=="cafe"&&/^#(cafe|dish)-/.test(location.hash)){history.replaceState(null,"",location.pathname);dispatchEvent(new HashChangeEvent("hashchange"))}
+  if(t==="cafe")dispatchEvent(new HashChangeEvent("hashchange"));
+  scrollTo(0,0);
+}
+document.getElementById("skel").remove();
+document.querySelectorAll("#tabbar button").forEach(b=>b.onclick=()=>open(b.dataset.t));
+open(/^#(cafe|dish)-/.test(location.hash)?"cafe":"water");
 })();
 </script>
 </body>
