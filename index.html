@@ -3847,7 +3847,6 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncReview
  buildMenus();loadCache();route();
  await initFirebase();
  if(LIVE&&!root.host.hidden){await syncReviews()}
- else curUid="local";
  render()})();
 
 
@@ -3895,7 +3894,7 @@ const EXAMS=[ // one line per file, for example:
 {course:"Logic and Critical Thinking", type:"Final", year:"2014 E.C.", sem:1, answers:false, size:"119 KB", file:"exams/@Aconcise Logic Final Exam AASTU 2014 EC.pdf"},
 {course:"Logic and Critical Thinking", type:"Final", year:"", sem:1, answers:false, size:"2.6 MB", file:"exams/Logic and Critical Thinking %28Final%29 %281%29  FINAL-1-1-1.pdf"},
 {course:"Emerging Technology", type:"Test", year:"", sem:1, answers:false, size:"1.1 MB", file:"exams/emerging work sheet.pdf"},
-   {course:"Mechanics", type:"Final", year:"", sem:1, answers:false, size:"1.6 MB", file:"exams/mechanics final exam.pdf"},
+      {course:"Mechanics", type:"Final", year:"", sem:1, answers:false, size:"1.6 MB", file:"exams/mechanics final exam.pdf"},
 {course:"Mechanics", type:"Final", year:"", sem:1, answers:false, size:"683 KB", file:"exams/statics final exam.pdf"},
 
 ];
