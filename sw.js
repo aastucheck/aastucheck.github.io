@@ -1,48 +1,38 @@
 /* AASTU Water Check — Service Worker (Offline Shell + Web Push) */
-const CACHE_NAME = 'aastu-water-check-v3';
-const APP_SHELL = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './icon-192.png',
-  './apple-touch-icon.png'
-];
+const CACHE_NAME = 'aastu-app-v5';
+const EXAM_CACHE = 'aastu-exams';
+const SHELL = ['./index.html', './manifest.webmanifest', './icon-192.png'];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => {})
-  );
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(SHELL)));
   self.skipWaiting();
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== EXAM_CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
 
-self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
-
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached);
-
-      return cached || networkFetch;
-    })
-  );
+// Saved copy first. The page is then re-checked: unchanged files cost only a tiny "304" reply.
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  const isExam = url.pathname.endsWith('.pdf');
+  const isPage = !isExam && req.mode === 'navigate';
+  const key = isPage ? './index.html' : req;
+  e.respondWith(caches.open(isExam ? EXAM_CACHE : CACHE_NAME).then(async (cache) => {
+    const cached = await cache.match(key);
+    if (cached && !isPage) return cached;
+    const update = fetch(isPage ? './index.html' : req, { cache: 'no-cache' }).then(async (res) => {
+      if (res.status === 200) await cache.put(key, res.clone());
+      return res;
+    });
+    if (!cached) return update;
+    e.waitUntil(update.catch(() => {}));
+    return cached;
+  }));
 });
 
 self.addEventListener('push', (event) => {
