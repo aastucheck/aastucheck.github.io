@@ -1117,7 +1117,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     const set = (sel, text) => { const n = document.querySelector(sel); if (n) n.textContent = text; };
     set('#dailyPromptYes', 'አዎ፣ ውሃ አለ');
     set('#dailyPromptNo', 'የለም፣ ውሃ የለም');
-    set('#dailyPromptDismiss', g('ዝጋና ዝም ብለህ ተመልከት', 'ዝጊና ዝም ብለሽ ተመልከቺ', 'ዝጋ'));
+    set('#dailyPromptDismiss', 'አላየሁም (ዝጋ)');
     set('#sideTitle', 'የትኛው ዶርም ነው? (Female / Male)');
     set('#sideTitle + p', 'የሴቶች፡ ብሎክ 1–8 · የወንዶች፡ ብሎክ 9–30');
     set('#sideLook', 'ለአሁን ማየት ብቻ');
@@ -3033,6 +3033,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   }
 
   function openDailyPromptIfNeeded() {
+    let visits = 1;
+    try {
+      visits = Number(localStorage.getItem('aastu-visits')) || 0;
+      if (Date.now() - (Number(localStorage.getItem('aastu-last-visit')) || 0) > 1800000) visits++;
+      localStorage.setItem('aastu-visits', String(visits));
+      localStorage.setItem('aastu-last-visit', String(Date.now()));
+    } catch {}
+    if (visits < 3 || document.getElementById('tab-water').hidden) return;
     if (wasDailyPromptHandledToday()) return;
     markDailyPromptSeenToday();
     applyAmharic();
@@ -3202,15 +3210,44 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
   const isSafari = /safari/i.test(navigator.userAgent) && !/crios|fxios|edgios|opios/i.test(navigator.userAgent);
 
+  const isAndroid = /android/i.test(navigator.userAgent);
+  const inApp = !!(window.TelegramWebview || window.TelegramWebviewProxy) || /Telegram|FBAN|FBAV|Instagram|; wv\)/i.test(navigator.userAgent);
+  function installHelp() {
+    const steps = inApp
+      ? ['ከላይ ያለውን ⋮ ወይም የማጋሪያ ምልክት ይጫኑ', isAndroid ? '“Open in Chrome” የሚለውን ይምረጡ' : '“Open in Safari” የሚለውን ይምረጡ', 'ከዚያ “Install” ይጫኑ']
+      : ['የ Chrome ⋮ ምልክትን ይጫኑ', '“Add to Home screen” ወይም “Install app” ይምረጡ'];
+    // gender of the dorm choice: male, female, or neutral wording
+    let side = ''; try { side = localStorage.getItem('aastu-side'); } catch {}
+    const words = side === 'm' ? { 'ይጫኑ': 'ተጫን', 'ይምረጡ': 'ምረጥ' } : side === 'f' ? { 'ይጫኑ': 'ተጫኚ', 'ይምረጡ': 'ምረጪ' } : { 'ይጫኑ': 'መጫን', 'ይምረጡ': 'መምረጥ' };
+    const box = document.createElement('div');
+    box.className = 'overlay center open';
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet';
+    const list = document.createElement('ol');
+    steps.forEach(t => { const li = document.createElement('li'); li.textContent = t.replace(/ይጫኑ|ይምረጡ/g, w => words[w]); list.append(li); });
+    const copy = document.createElement('button');
+    copy.type = 'button'; copy.textContent = 'Copy link';
+    copy.onclick = () => navigator.clipboard.writeText(location.origin + location.pathname).then(() => { copy.textContent = 'ተቀድቷል ✓'; }).catch(() => { copy.textContent = location.host; });
+    const close = document.createElement('button');
+    close.type = 'button'; close.textContent = 'ዝጋ (Close)';
+    close.onclick = () => box.remove();
+    sheet.append(list, copy, close); box.append(sheet);
+    document.getElementById('tab-water').append(box);
+  }
+
   function showInstallBanner() {
     if (isStandalone || !installBanner || !installBtn) return;
+    try { if (Date.now() - (Number(localStorage.getItem('aastu-install-later')) || 0) < 259200000) return; } catch {}
     let side = ''; try { side = localStorage.getItem('aastu-side'); } catch {}
     const msg = document.createElement('p');
     msg.className = 'install-banner-title';
     msg.textContent = side === 'm' ? 'አፑን ስልክህ ላይ ጫን' : side === 'f' ? 'አፑን ስልክሽ ላይ ጫኚ' : 'አፑን ስልክ ላይ ለመጫን';
     installBtn.hidden = false;
     installBtn.textContent = 'Install';
-    installBanner.replaceChildren(msg, installBtn);
+    const later = document.createElement('button');
+    later.type = 'button'; later.textContent = '✕'; later.setAttribute('aria-label', 'Close');
+    later.onclick = () => { try { localStorage.setItem('aastu-install-later', String(Date.now())); } catch {} hideInstallBanner(); };
+    installBanner.replaceChildren(msg, installBtn, later);
     installBanner.hidden = false;
   }
   function hideInstallBanner() {
@@ -3229,6 +3266,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     showInstallBanner();
   }
 
+  // no native prompt (Telegram and other in-app browsers never send one)
+  if (inApp) showInstallBanner();
+  else if (isAndroid) setTimeout(() => { if (!deferredPrompt) showInstallBanner(); }, 6000);
+
   if (installBtn) {
     installBtn.addEventListener('click', async () => {
       if (deferredPrompt) {
@@ -3236,8 +3277,15 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
         try { await deferredPrompt.userChoice; } catch {}
         deferredPrompt = null;
         hideInstallBanner();
+      } else if (inApp) {
+        // try to jump to the real browser; the steps stay on screen if Telegram blocks it
+        installHelp();
+        const bare = location.host + location.pathname;
+        location.href = isAndroid ? `intent://${bare}#Intent;scheme=https;package=com.android.chrome;end` : `x-safari-https://${bare}`;
       } else if (isIos) {
         if (iosOverlay) iosOverlay.className = 'overlay center open';
+      } else {
+        installHelp();
       }
     });
   }
