@@ -3618,7 +3618,7 @@ const hue=s=>{let n=0;for(const ch of s)n=(n*31+ch.charCodeAt(0))%360;return n};
 const grad=hh=>"linear-gradient(135deg,hsl("+hh+",80%,88%),hsl("+((hh+45)%360)+",75%,76%))";
 const fmtDate=ts=>new Date(ts).toLocaleDateString("en-US",{month:"short",day:"numeric"});
 
-let menus={},usedDemo=false,R={},lastSync=0,tab="explore",mode="top",view=null,dsort="price",depth=0,rdraft=null;
+let menus={},usedDemo=false,R={},lastSync=0,tab="explore",mode="top",view=null,dsort="price",depth=0,rdraft=null,cafeSel="",cafeScroll=0;
 let LIVE=false,fb=null,curUid=null,curEmail="";
 let IDX=[],IDXMAP=new Map(),statK={},statF={},statC={},wk={},tiers={};
 const CACHE_KEY=()=>LIVE?"mirt-cache-v1":"mirt-local-v1";
@@ -3645,7 +3645,7 @@ function derive(){
 const st=o=>o&&o.n?{n:o.n,avg:o.s/o.n,c:o.c,t:o.t}:{n:0,avg:0,c:[0,0,0,0,0],t:{}};
 const bayes=s=>(s.n*s.avg+3*3.5)/(s.n+3);
 const kOf=(c,id)=>slug(c)+"__"+id;
-const myId=k=>{const u=LIVE?curUid:"local";return u?u+"_"+k:null};
+const myId=k=>{const u=LIVE?curUid:"local";if(!u)return null;const t=new Date();return u+"_"+k+"_"+(t.getFullYear()*10000+(t.getMonth()+1)*100+t.getDate())};
 const myReview=k=>{const i=myId(k);return i?R[i]||null:null};
 
 function chipEl(s,big){
@@ -3716,6 +3716,17 @@ function renderHome(){
  const chips=h("div","chips");
  MODES.forEach(m=>{const b=h("button",mode===m[0]?"on":"",m[1]);b.onclick=()=>{mode=m[0];render()};chips.appendChild(b)});
  home.appendChild(chips);
+ /* second filter: one cafe at a time */
+ const cf=h("div","chips");
+ ["",...CAFES].forEach(c=>{const b=h("button",cafeSel===c?"on":"",c||"ሁሉም ካፌ");b.onclick=()=>{cafeSel=c;cafeScroll=cf.scrollLeft;render()};cf.appendChild(b)});
+ home.appendChild(cf);cf.scrollLeft=cafeScroll;
+ if(cafeSel){
+  let items=menus[slug(cafeSel)].items.slice();
+  if(mode==="trend"){const ago=Date.now()-7*864e5,n={};Object.values(R).forEach(r=>{if(r.ts>ago)n[r.k]=(n[r.k]||0)+1});items.sort((a,b)=>(n[kOf(cafeSel,b.id)]||0)-(n[kOf(cafeSel,a.id)]||0))}
+  if(mode==="value")items=items.filter(it=>{const f=IDXMAP.get(it.id),v=f&&valuePick(f);return v&&v.e.cafe===cafeSel&&v.save>0});
+  if(!items.length)home.appendChild(h("div","empty",mode==="value"&&menus[slug(cafeSel)].items.length?"No best value dishes at this cafe yet.":"Menu coming soon."));
+  else items.forEach(it=>home.appendChild(menuRow(cafeSel,it)));
+  return}
  const l=ranked();
  if(!IDX.length)home.appendChild(h("div","empty","Menus are being added. Check back soon!"));
  else if(!l.length)home.appendChild(h("div","empty",mode==="value"?"Value picks appear once two cafes list the same dish.":"Nothing yet."));
@@ -3796,7 +3807,7 @@ function renderSheet(){
  if(view.t==="cafe")cafePage(view.c,sin);else dishPage(view.id,sin);
  sh.classList.add("open");sh.scrollTop=top}
 
-function openRate(c,id){const k=kOf(c,id),old=myReview(k);if(old){toast("አስተያየት ቀድሞ ተልኳል።");return}rdraft={c,id,k,level:old?old.level:0,tags:new Set(old?old.tags:[]),had:!!old,busy:false};render()}
+function openRate(c,id){const k=kOf(c,id),old=myReview(k);if(old){toast("ዛሬ አስተያየት ልከዋል። ነገ እንደገና ይቻላል።");return}rdraft={c,id,k,level:old?old.level:0,tags:new Set(old?old.tags:[]),had:!!old,busy:false};render()}
 function renderRate(){
  const rs=$("rsheet");if(!rdraft){rs.classList.remove("open");rs.textContent="";return}
  rs.textContent="";rs.classList.add("open");
@@ -3826,7 +3837,7 @@ function render(){
 
 const DB="https://aastu-water-check-default-rtdb.europe-west1.firebasedatabase.app";
 async function submitRate(d){
- const id=curUid+"_"+d.k,tags=[...d.tags];
+ const id=myId(d.k),tags=[...d.tags];
  try{
   const res=await fetch(DB+"/reviews/"+id+".json",{method:"PUT",body:JSON.stringify({k:d.k,f:d.id,level:d.level,tags,ts:{".sv":"timestamp"}})});
   if(!res.ok)throw new Error(res.status)}
@@ -3997,10 +4008,25 @@ function open(t){
   if(t!=="cafe"&&/^#(cafe|dish)-/.test(location.hash)){history.replaceState(null,"",location.pathname);dispatchEvent(new HashChangeEvent("hashchange"))}
   if(t==="cafe")dispatchEvent(new HashChangeEvent("hashchange"));
   scrollTo(0,0);
+  try{localStorage.setItem("aastu-tab",t)}catch(e){}
+  countTab(t);
+}
+/* each phone is counted once per tab per day */
+function countTab(t){
+  try{
+    let id=localStorage.getItem("mirt-device");
+    if(!id){id="d"+Math.random().toString(36).slice(2,12);localStorage.setItem("mirt-device",id)}
+    const d=new Date(),day=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate(),mark="aastu-tabcount-"+t;
+    if(localStorage.getItem(mark)===String(day))return;
+    fetch("https://aastu-water-check-default-rtdb.europe-west1.firebasedatabase.app/metrics/tabs/"+day+"/"+t+"/"+id+".json",{method:"PUT",body:"true"})
+      .then(r=>{if(r.ok)localStorage.setItem(mark,String(day))}).catch(()=>{});
+  }catch(e){}
 }
 document.getElementById("skel").remove();
 document.querySelectorAll("#tabbar button").forEach(b=>b.onclick=()=>open(b.dataset.t));
-open(/^#(cafe|dish)-/.test(location.hash)?"cafe":"water");
+let last="";try{last=localStorage.getItem("aastu-tab")}catch(e){}
+const water=/[?&](block|blockId|report|confirm)=/.test(location.search)||/block=\d/.test(location.hash);
+open(/^#(cafe|dish)-/.test(location.hash)?"cafe":water?"water":["water","cafe","exam"].includes(last)?last:"water");
 })();
 </script>
 <button type="button" id="helpBtn" aria-label="እንዴት ይሰራል?">❓ እንዴት?</button>
